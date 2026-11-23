@@ -1,0 +1,311 @@
+// شاشة سجل الفحوصات، وشاشة تفاصيل الفحص.
+
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+
+import 'classifier.dart';
+import 'data/database.dart';
+import 'diagnosis_widgets.dart';
+import 'disease_info.dart';
+import 'plant_actions.dart';
+import 'strings.dart';
+import 'widgets.dart';
+
+String _two(int n) => n.toString().padLeft(2, '0');
+
+String formatTime(DateTime d) => '${d.year}-${_two(d.month)}-${_two(d.day)}  ${_two(d.hour)}:${_two(d.minute)}';
+
+/// بيحوّل أصناف الفحص المحفوظ لـ Predictions (بيتخطّى أي صنف مش موجود بالموديل الحالي).
+List<Prediction> predictionsOf(Scan s, Map<String, PlantClass> classesById) {
+  final out = <Prediction>[];
+  for (final t in s.predictions) {
+    final c = classesById[t.classId];
+    if (c != null) out.add(Prediction(c, t.p));
+  }
+  return out;
+}
+
+/// صورة من مجلد البيانات، مع أيقونة مكانها إذا انمسحت أو ما وصلت (مثلاً بعد دمج من جهاز تاني).
+class StoredImage extends StatelessWidget {
+  const StoredImage({super.key, required this.data, required this.path, this.width, this.height, this.iconSize = 32});
+
+  final PlantDoctorDb data;
+  final String? path;
+  final double? width, height;
+  final double iconSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final placeholder = SizedBox(
+      width: width,
+      height: height,
+      child: ColoredBox(
+        color: scheme.surfaceContainerHighest,
+        child: Center(child: Icon(Icons.eco_outlined, size: iconSize, color: scheme.primary)),
+      ),
+    );
+    if (path == null) return placeholder;
+    final File file = data.images.file(path!);
+    return Image.file(file, width: width, height: height, fit: BoxFit.cover, errorBuilder: (_, __, ___) => placeholder);
+  }
+}
+
+class HistoryPage extends StatefulWidget {
+  const HistoryPage({
+    super.key,
+    required this.data,
+    required this.classes,
+    required this.info,
+    required this.lang,
+  });
+
+  final PlantDoctorDb data;
+  final List<PlantClass> classes;
+  final DiseaseInfoBook? info;
+  final String lang;
+
+  @override
+  State<HistoryPage> createState() => _HistoryPageState();
+}
+
+class _HistoryPageState extends State<HistoryPage> {
+  late final Map<String, PlantClass> _byId = {for (final c in widget.classes) c.id: c};
+
+  String t(String key) => tr(widget.lang, key);
+
+  PlantDoctorDb get _data => widget.data;
+
+  /// الفحص بيختفي فوراً، وبيطلع شريط فيه "تراجع" لكم ثانية. الصف والصورة بيضلّوا بالداتابيز
+  /// (deleted_at) لحد ما يسكّر الشريط، وبعدها بينمسحوا نهائياً (إلا الصور اللي سجل تاني بيستعملها).
+  Future<void> _deleteWithUndo(Scan s) async {
+    if (!runData(context, widget.lang, () => _data.scans.markDeleted(s.id))) {
+      setState(() {}); // ما انمسح: منرجّعه للقائمة
+      return;
+    }
+    setState(() {});
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    final reason = await messenger
+        .showSnackBar(SnackBar(
+          content: Text(t('scanDeleted')),
+          duration: _data.undoDuration,
+          persist: false,
+          action: SnackBarAction(label: t('undo'), onPressed: () {}),
+        ))
+        .closed;
+    try {
+      if (reason == SnackBarClosedReason.action) {
+        _data.scans.restore(s.id);
+        if (mounted) setState(() {});
+      } else {
+        _data.scans.purge(s.id);
+      }
+    } catch (e) {
+      // بيتنضّف أول ما ينفتح التطبيق المرة الجاية (purgeExpired)
+      debugPrint('Undo/purge failed: $e');
+    }
+  }
+
+  Future<void> _confirmClear() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text(t('clearConfirm')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('delete'))),
+        ],
+      ),
+    );
+    if (ok == true && mounted) {
+      runData(context, widget.lang, _data.scans.clear);
+      setState(() {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final scans = _data.scans.all();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(t('history')),
+        actions: [
+          if (scans.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.delete_sweep_outlined),
+              tooltip: t('clearHistory'),
+              onPressed: _confirmClear,
+            ),
+        ],
+      ),
+      body: scans.isEmpty
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.history, size: 56, color: scheme.onSurfaceVariant),
+                  const SizedBox(height: 8),
+                  Text(t('historyEmpty'), style: TextStyle(color: scheme.onSurfaceVariant)),
+                ],
+              ),
+            )
+          : ListView.separated(
+              itemCount: scans.length,
+              separatorBuilder: (context, i) => const Divider(height: 1),
+              itemBuilder: (context, i) {
+                final s = scans[i];
+                final preds = predictionsOf(s, _byId);
+                final best = preds.isEmpty ? null : preds.first;
+                final healthy = best?.cls.healthy ?? false;
+                final plant = _data.plants.get(s.plantId);
+                return Dismissible(
+                  key: ValueKey(s.id),
+                  direction: DismissDirection.endToStart,
+                  background: Container(
+                    color: scheme.errorContainer,
+                    alignment: AlignmentDirectional.centerEnd,
+                    padding: const EdgeInsetsDirectional.only(end: 20),
+                    child: Icon(Icons.delete_outline, color: scheme.onErrorContainer),
+                  ),
+                  onDismissed: (_) => _deleteWithUndo(s),
+                  child: ListTile(
+                    leading: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: StoredImage(data: _data, path: s.imagePath, width: 56, height: 56, iconSize: 24),
+                    ),
+                    title: Text(best?.cls.label(widget.lang) ?? s.diseaseName),
+                    subtitle: Text('${plant != null ? '${plant.name}  ·  ' : ''}${formatTime(s.scanDate)}  ·  '
+                        '${percent(s.confidence)}${s.photoCount > 1 ? '  ·  📷 ${s.photoCount}' : ''}'),
+                    trailing: Icon(
+                      healthy ? Icons.check_circle : Icons.warning_amber_rounded,
+                      color: healthy ? Colors.green.shade600 : Colors.deepOrange.shade400,
+                    ),
+                    onTap: preds.isEmpty
+                        ? null
+                        : () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) => ScanDetailPage(
+                                  scan: s,
+                                  predictions: preds,
+                                  data: _data,
+                                  info: widget.info,
+                                  lang: widget.lang,
+                                ),
+                              ),
+                            );
+                            if (mounted) setState(() {});
+                          },
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
+
+class ScanDetailPage extends StatefulWidget {
+  const ScanDetailPage({
+    super.key,
+    required this.scan,
+    required this.predictions,
+    required this.data,
+    required this.info,
+    required this.lang,
+  });
+
+  final Scan scan;
+  final List<Prediction> predictions;
+  final PlantDoctorDb data;
+  final DiseaseInfoBook? info;
+  final String lang;
+
+  @override
+  State<ScanDetailPage> createState() => _ScanDetailPageState();
+}
+
+class _ScanDetailPageState extends State<ScanDetailPage> {
+  bool _thermal = false;
+
+  String t(String key) => tr(widget.lang, key);
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = widget.lang;
+    final data = widget.data;
+    // ممكن الحالة تغيّرت (خطة علاج)، فمنقرا الفحص من جديد
+    final scan = data.scans.get(widget.scan.id) ?? widget.scan;
+    final best = widget.predictions.first;
+    final details = widget.info?.forClass(best.cls);
+    final plant = data.plants.get(scan.plantId);
+    final canTreat = !best.cls.healthy && scan.status != ScanStatus.uncertain && !hasActiveTreatment(data, scan);
+    return Scaffold(
+      appBar: AppBar(title: Text(formatTime(scan.scanDate))),
+      body: ListView(
+        padding: padBottom(context, const EdgeInsets.all(16)),
+        children: [
+          AspectRatio(
+            aspectRatio: 1,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: StoredImage(
+                data: data,
+                path: _thermal && scan.thermalImagePath != null ? scan.thermalImagePath : scan.imagePath,
+                iconSize: 64,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              if (plant != null) Chip(avatar: const Icon(Icons.local_florist_outlined, size: 18), label: Text(plant.name)),
+              Chip(label: Text(t(scanStatusKey[scan.status]!))),
+              if (scan.thermalImagePath != null)
+                FilterChip(
+                  avatar: const Icon(Icons.thermostat, size: 18),
+                  label: Text(t('thermalView')),
+                  selected: _thermal,
+                  onSelected: (v) => setState(() => _thermal = v),
+                ),
+              ActionChip(
+                avatar: const Icon(Icons.timeline, size: 18),
+                label: Text(t('addToProgress')),
+                onPressed: () => addScanToProgress(context, data, scan, lang),
+              ),
+              if (canTreat)
+                ActionChip(
+                  avatar: const Icon(Icons.healing_outlined, size: 18),
+                  label: Text(t('startTreatment')),
+                  onPressed: () {
+                    startTreatment(context, data: data, scan: scan, cls: best.cls, info: widget.info, lang: lang);
+                    setState(() {});
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          DiagnosisCard(
+            results: widget.predictions,
+            lang: lang,
+            notLeafWarning: !scan.looksLikeLeaf || (scan.plantRatio ?? 1) < minPlantRatio,
+            timing: (scan.modelMs ?? 0) > 0 ? '${t('modelTime')}: ${scan.modelMs!.toStringAsFixed(0)} ms' : null,
+            photos: scan.photoCount,
+            agree: scan.agreeCount,
+          ),
+          // السجل بيحفظ أعلى 3 بس، فالخطر تقريبي
+          RiskCard(risk: diseaseRisk(widget.predictions), lang: lang),
+          BreakdownCard(results: widget.predictions, lang: lang),
+          if (!best.cls.healthy && details != null) TreatmentCard(type: details.type, lang: lang),
+          if (details != null && widget.info != null)
+            DiseaseInfoCard(info: details, book: widget.info!, healthy: best.cls.healthy, lang: lang),
+        ],
+      ),
+    );
+  }
+}

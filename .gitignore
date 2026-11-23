@@ -1,0 +1,33 @@
+# Python / desktop
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+.gradio/
+desktop/PlantVillage-Dataset/
+desktop/PlantDoc-Dataset/
+desktop/plant_data_store/
+desktop/scan_history/
+desktop/my_leaves/
+desktop/.sync_test/
+desktop/backup_*/
+desktop/saved_model/
+desktop/*_best.keras
+desktop/plantdoc_*.keras
+desktop/plant_disease_model_v*.keras
+
+# Secrets / local settings (never commit)
+.env
+.env.*
+sync_config.json
+sync_session.json
+*.jks
+*.keystore
+key.properties
+local.properties
+
+# Launcher build output
+launcher/*.exe
+
+# Office temp files
+~$*

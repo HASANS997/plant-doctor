@@ -1,0 +1,622 @@
+{
+ "strings": {
+  "ar": {
+   "appTitle": "طبيب النبات",
+   "subtitle": "صوّر ورقة نبات وحدة، والتطبيق بيحكيلك إذا كانت سليمة أو شو المرض اللي فيها.",
+   "confidence": "الثقة",
+   "cancel": "إلغاء",
+   "delete": "امسح",
+   "scanDeleted": "انمسح الفحص",
+   "undo": "تراجع",
+   "greetMorning": "صباح الخير",
+   "greetAfternoon": "نهارك سعيد",
+   "greetEvening": "مسا الخير",
+   "myGarden": "حديقتي",
+   "reminders": "تذكيرات العناية",
+   "gardenHealth": "صحة حديقتك",
+   "gardenSummary": "{h} سليمة · {d} بدها عناية",
+   "gardenSummaryEmpty": "افحص ورقة لتبلّش تتابع نباتاتك.",
+   "seasonalTip": "نصيحة الموسم",
+   "diagnosis": "التشخيص",
+   "diseaseRisk": "خطر المرض",
+   "riskLow": "منخفض",
+   "riskMedium": "متوسط",
+   "riskHigh": "عالي",
+   "breakdown": "تفاصيل الاحتمالات",
+   "treatment": "خطوات العلاج السريعة",
+   "natural": "طبيعي",
+   "chemical": "كيميائي",
+   "chemicalNote": "دايماً اتبع تعليمات العبوة والقوانين المحلية، والبس كفوف، واسأل مختص قبل ما ترش.",
+   "scheduleReminder": "حط تذكير",
+   "reminderWater": "سقاية",
+   "reminderFertilize": "تسميد",
+   "reminderTreat": "علاج",
+   "reminderCheck": "فحص الأوراق",
+   "reminderRepeat": "كل قديش؟",
+   "everyDay": "كل يوم",
+   "everyNDays": "كل {n} أيام",
+   "save": "احفظ",
+   "remindersEmpty": "ما في تذكيرات لسا. ضيف واحد من نتيجة الفحص أو من الزر تحت.",
+   "addReminder": "ضيف تذكير",
+   "dueToday": "اليوم",
+   "dueTomorrow": "بكرا",
+   "dueInDays": "بعد {n} أيام",
+   "overdue": "متأخر",
+   "markDone": "خلصت",
+   "otherPlant": "أي نبتة",
+   "gardenEmpty": "حديقتك بتتعبّى كل ما تفحص نباتات.",
+   "scansCount": "{n} فحوصات",
+   "needsCare": "بدها عناية",
+   "statusHealthy": "سليمة",
+   "lastScan": "آخر فحص: {t}",
+   "once": "مرة وحدة",
+   "savedToPlant": "انحفظ بـ: {p}",
+   "changePlant": "غيّر النبتة",
+   "newPlant": "نبتة جديدة",
+   "plantName": "الاسم",
+   "plantLocation": "المكان",
+   "plantNotes": "ملاحظات",
+   "editPlant": "عدّل النبتة",
+   "favorite": "مفضّلة",
+   "deletePlant": "امسح النبتة",
+   "deletePlantConfirm": "تمسح هالنبتة مع كل فحوصاتها وعلاجاتها وتقدّمها وتذكيراتها؟",
+   "nameRequired": "اكتب اسم",
+   "scans": "الفحوصات",
+   "treatmentPlans": "خطط العلاج",
+   "noTreatments": "ما في خطط علاج.",
+   "startTreatment": "ابدأ خطة علاج",
+   "treatmentStarted": "بلّشت خطة العلاج",
+   "treatmentOf": "علاج {d}",
+   "rescanTask": "افحص الورقة مرة تانية",
+   "tasksDone": "{k} من {n} خلصوا",
+   "tPending": "ما بلّشت",
+   "tInProgress": "عم تتنفّذ",
+   "tCompleted": "خلصت",
+   "tCancelled": "ملغاة",
+   "cancelTreatment": "ألغي الخطة",
+   "deleteTreatment": "امسح الخطة",
+   "scanActive": "بدها علاج",
+   "scanTreating": "عم تتعالج",
+   "scanResolved": "تعالجت",
+   "scanUncertain": "مش أكيد",
+   "progress": "التقدّم",
+   "progressEmpty": "ما في سجل تقدّم لسا. ضيف فحص أو صورة لتتابع النبتة مع الوقت.",
+   "addToProgress": "ضيفه للتقدّم",
+   "addedToProgress": "انضاف للتقدّم",
+   "addProgressPhoto": "صورة تقدّم",
+   "usePlantPhoto": "خلّيها صورة النبتة",
+   "healthScore": "الصحة {n}%",
+   "healthTrend": "الصحة مع الوقت",
+   "compare": "قارن",
+   "before": "قبل",
+   "after": "بعد",
+   "dashboard": "نظرة عالحديقة",
+   "statPlants": "نباتات",
+   "statScans": "فحوصات",
+   "statHealthy": "سليمة",
+   "statSick": "بدها علاج",
+   "statActiveTreatments": "علاج شغّال",
+   "statCompletedTreatments": "علاج خلص",
+   "commonDiseases": "أكتر المشاكل",
+   "dataError": "ما قدرت احفظ. بياناتك سليمة، جرّب مرة تانية.",
+   "syncTitle": "المزامنة السحابية",
+   "syncSynced": "متزامن",
+   "syncSyncing": "عم يزامن…",
+   "syncOffline": "بدون إنترنت",
+   "syncError": "خطأ بالمزامنة",
+   "syncSignedOut": "المزامنة مطفية",
+   "syncLast": "آخر مزامنة: {t}",
+   "syncNever": "لسا ما صارت مزامنة",
+   "syncPending": "{n} تغييرات مستنية",
+   "syncNow": "زامن هلق",
+   "syncSignIn": "سجّل دخول",
+   "syncCreate": "حساب جديد",
+   "syncSignOut": "اطلع من الحساب",
+   "syncEmail": "الإيميل",
+   "syncPassword": "كلمة السر",
+   "syncUrl": "رابط مشروع Supabase",
+   "syncKey": "المفتاح العام (anon key)",
+   "syncConfirmEmail": "أكّد إيميلك من الرسالة اللي وصلتك، وبعدين سجّل دخول.",
+   "syncConflicts": "{n} تعديلات انحلّت بالتعارض (النسخة التانية محفوظة)",
+   "syncSetupHint": "بياناتك بتضل على هالجهاز. سجّل دخول لتزامنها مع أجهزتك التانية.",
+   "syncSignedInAs": "مسجّل باسم {e}",
+   "syncBadUrl": "الرابط لازم يبلّش بـ https://"
+  },
+  "en": {
+   "appTitle": "Plant Doctor",
+   "subtitle": "Take a photo of a single leaf to see whether it is healthy or which disease it has.",
+   "confidence": "Confidence",
+   "cancel": "Cancel",
+   "delete": "Delete",
+   "scanDeleted": "Scan deleted",
+   "undo": "Undo",
+   "greetMorning": "Good morning",
+   "greetAfternoon": "Good afternoon",
+   "greetEvening": "Good evening",
+   "myGarden": "My Garden",
+   "reminders": "Care Reminders",
+   "gardenHealth": "Garden health",
+   "gardenSummary": "{h} healthy · {d} need care",
+   "gardenSummaryEmpty": "Scan a leaf to start tracking your plants.",
+   "seasonalTip": "Seasonal tip",
+   "diagnosis": "Diagnosis",
+   "diseaseRisk": "Disease risk",
+   "riskLow": "Low",
+   "riskMedium": "Medium",
+   "riskHigh": "High",
+   "breakdown": "Disease breakdown",
+   "treatment": "Quick treatment steps",
+   "natural": "Natural",
+   "chemical": "Chemical",
+   "chemicalNote": "Always follow the product label and local rules, wear gloves, and ask a local expert before spraying.",
+   "scheduleReminder": "Schedule a reminder",
+   "reminderWater": "Watering",
+   "reminderFertilize": "Fertilizing",
+   "reminderTreat": "Treatment",
+   "reminderCheck": "Check leaves",
+   "reminderRepeat": "Repeat",
+   "everyDay": "Every day",
+   "everyNDays": "Every {n} days",
+   "save": "Save",
+   "remindersEmpty": "No reminders yet. Add one from a diagnosis or with the button below.",
+   "addReminder": "Add reminder",
+   "dueToday": "Today",
+   "dueTomorrow": "Tomorrow",
+   "dueInDays": "In {n} days",
+   "overdue": "Overdue",
+   "markDone": "Done",
+   "otherPlant": "Any plant",
+   "gardenEmpty": "Your garden fills up as you scan plants.",
+   "scansCount": "{n} scans",
+   "needsCare": "Needs care",
+   "statusHealthy": "Healthy",
+   "lastScan": "Last scan: {t}",
+   "once": "Once",
+   "savedToPlant": "Saved to: {p}",
+   "changePlant": "Change plant",
+   "newPlant": "New plant",
+   "plantName": "Name",
+   "plantLocation": "Location",
+   "plantNotes": "Notes",
+   "editPlant": "Edit plant",
+   "favorite": "Favorite",
+   "deletePlant": "Delete plant",
+   "deletePlantConfirm": "Delete this plant with all its scans, treatments, progress and reminders?",
+   "nameRequired": "Enter a name",
+   "scans": "Scans",
+   "treatmentPlans": "Treatment plans",
+   "noTreatments": "No treatment plans.",
+   "startTreatment": "Start treatment plan",
+   "treatmentStarted": "Treatment plan started",
+   "treatmentOf": "Treat {d}",
+   "rescanTask": "Scan the leaf again",
+   "tasksDone": "{k} of {n} done",
+   "tPending": "Not started",
+   "tInProgress": "In progress",
+   "tCompleted": "Completed",
+   "tCancelled": "Cancelled",
+   "cancelTreatment": "Cancel plan",
+   "deleteTreatment": "Delete plan",
+   "scanActive": "Needs treatment",
+   "scanTreating": "Being treated",
+   "scanResolved": "Treated",
+   "scanUncertain": "Not sure",
+   "progress": "Progress",
+   "progressEmpty": "No progress records yet. Add a scan or a photo to follow this plant over time.",
+   "addToProgress": "Add to progress",
+   "addedToProgress": "Added to progress",
+   "addProgressPhoto": "Progress photo",
+   "usePlantPhoto": "Use as plant photo",
+   "healthScore": "Health {n}%",
+   "healthTrend": "Health over time",
+   "compare": "Compare",
+   "before": "Before",
+   "after": "After",
+   "dashboard": "Garden overview",
+   "statPlants": "Plants",
+   "statScans": "Scans",
+   "statHealthy": "Healthy",
+   "statSick": "Need treatment",
+   "statActiveTreatments": "Active treatments",
+   "statCompletedTreatments": "Completed treatments",
+   "commonDiseases": "Most common problems",
+   "dataError": "Could not save. Your data is safe; please try again.",
+   "syncTitle": "Cloud sync",
+   "syncSynced": "Synced",
+   "syncSyncing": "Syncing…",
+   "syncOffline": "Offline",
+   "syncError": "Sync error",
+   "syncSignedOut": "Sync off",
+   "syncLast": "Last sync: {t}",
+   "syncNever": "Not synced yet",
+   "syncPending": "{n} changes waiting",
+   "syncNow": "Sync now",
+   "syncSignIn": "Sign in",
+   "syncCreate": "Create account",
+   "syncSignOut": "Sign out",
+   "syncEmail": "Email",
+   "syncPassword": "Password",
+   "syncUrl": "Supabase project URL",
+   "syncKey": "Public anon key",
+   "syncConfirmEmail": "Confirm your email from the message we sent, then sign in.",
+   "syncConflicts": "{n} edits resolved by conflict (the other version is kept)",
+   "syncSetupHint": "Your data stays on this device. Sign in to sync it with your other devices.",
+   "syncSignedInAs": "Signed in as {e}",
+   "syncBadUrl": "The URL must start with https://"
+  },
+  "tr": {
+   "appTitle": "Bitki Doktoru",
+   "subtitle": "Sağlıklı olup olmadığını ya da hangi hastalığa sahip olduğunu görmek için tek bir yaprağın fotoğrafını çekin.",
+   "confidence": "Güven",
+   "cancel": "İptal",
+   "delete": "Sil",
+   "scanDeleted": "Tarama silindi",
+   "undo": "Geri al",
+   "greetMorning": "Günaydın",
+   "greetAfternoon": "İyi günler",
+   "greetEvening": "İyi akşamlar",
+   "myGarden": "Bahçem",
+   "reminders": "Bakım hatırlatıcıları",
+   "gardenHealth": "Bahçe sağlığı",
+   "gardenSummary": "{h} sağlıklı · {d} bakım istiyor",
+   "gardenSummaryEmpty": "Bitkilerinizi takip etmeye başlamak için bir yaprak tarayın.",
+   "seasonalTip": "Mevsim önerisi",
+   "diagnosis": "Teşhis",
+   "diseaseRisk": "Hastalık riski",
+   "riskLow": "Düşük",
+   "riskMedium": "Orta",
+   "riskHigh": "Yüksek",
+   "breakdown": "Hastalık dağılımı",
+   "treatment": "Hızlı tedavi adımları",
+   "natural": "Doğal",
+   "chemical": "Kimyasal",
+   "chemicalNote": "Her zaman ürün etiketine ve yerel kurallara uyun, eldiven takın ve ilaçlamadan önce yerel bir uzmana danışın.",
+   "scheduleReminder": "Hatırlatıcı kur",
+   "reminderWater": "Sulama",
+   "reminderFertilize": "Gübreleme",
+   "reminderTreat": "Tedavi",
+   "reminderCheck": "Yaprak kontrolü",
+   "reminderRepeat": "Tekrar",
+   "everyDay": "Her gün",
+   "everyNDays": "Her {n} günde bir",
+   "save": "Kaydet",
+   "remindersEmpty": "Henüz hatırlatıcı yok. Bir teşhis ekranından ya da aşağıdaki düğmeyle ekleyin.",
+   "addReminder": "Hatırlatıcı ekle",
+   "dueToday": "Bugün",
+   "dueTomorrow": "Yarın",
+   "dueInDays": "{n} gün sonra",
+   "overdue": "Gecikti",
+   "markDone": "Tamam",
+   "otherPlant": "Herhangi bir bitki",
+   "gardenEmpty": "Bitki taradıkça bahçeniz dolar.",
+   "scansCount": "{n} tarama",
+   "needsCare": "Bakım gerekli",
+   "statusHealthy": "Sağlıklı",
+   "lastScan": "Son tarama: {t}",
+   "once": "Bir kez",
+   "savedToPlant": "Kaydedildi: {p}",
+   "changePlant": "Bitkiyi değiştir",
+   "newPlant": "Yeni bitki",
+   "plantName": "Ad",
+   "plantLocation": "Konum",
+   "plantNotes": "Notlar",
+   "editPlant": "Bitkiyi düzenle",
+   "favorite": "Favori",
+   "deletePlant": "Bitkiyi sil",
+   "deletePlantConfirm": "Bu bitki tüm taramaları, tedavileri, ilerlemesi ve hatırlatıcılarıyla birlikte silinsin mi?",
+   "nameRequired": "Bir ad girin",
+   "scans": "Taramalar",
+   "treatmentPlans": "Tedavi planları",
+   "noTreatments": "Tedavi planı yok.",
+   "startTreatment": "Tedavi planı başlat",
+   "treatmentStarted": "Tedavi planı başladı",
+   "treatmentOf": "{d} tedavisi",
+   "rescanTask": "Yaprağı tekrar tarayın",
+   "tasksDone": "{n} adımdan {k} tamam",
+   "tPending": "Başlamadı",
+   "tInProgress": "Devam ediyor",
+   "tCompleted": "Tamamlandı",
+   "tCancelled": "İptal edildi",
+   "cancelTreatment": "Planı iptal et",
+   "deleteTreatment": "Planı sil",
+   "scanActive": "Tedavi gerekli",
+   "scanTreating": "Tedavi ediliyor",
+   "scanResolved": "Tedavi edildi",
+   "scanUncertain": "Emin değil",
+   "progress": "İlerleme",
+   "progressEmpty": "Henüz ilerleme kaydı yok. Bitkiyi zaman içinde izlemek için bir tarama veya fotoğraf ekleyin.",
+   "addToProgress": "İlerlemeye ekle",
+   "addedToProgress": "İlerlemeye eklendi",
+   "addProgressPhoto": "İlerleme fotoğrafı",
+   "usePlantPhoto": "Bitki fotoğrafı yap",
+   "healthScore": "Sağlık %{n}",
+   "healthTrend": "Zaman içinde sağlık",
+   "compare": "Karşılaştır",
+   "before": "Önce",
+   "after": "Sonra",
+   "dashboard": "Bahçeye genel bakış",
+   "statPlants": "Bitki",
+   "statScans": "Tarama",
+   "statHealthy": "Sağlıklı",
+   "statSick": "Tedavi gerekli",
+   "statActiveTreatments": "Süren tedavi",
+   "statCompletedTreatments": "Biten tedavi",
+   "commonDiseases": "En sık sorunlar",
+   "dataError": "Kaydedilemedi. Verileriniz güvende; lütfen tekrar deneyin.",
+   "syncTitle": "Bulut eşitleme",
+   "syncSynced": "Eşitlendi",
+   "syncSyncing": "Eşitleniyor…",
+   "syncOffline": "Çevrimdışı",
+   "syncError": "Eşitleme hatası",
+   "syncSignedOut": "Eşitleme kapalı",
+   "syncLast": "Son eşitleme: {t}",
+   "syncNever": "Henüz eşitlenmedi",
+   "syncPending": "{n} değişiklik bekliyor",
+   "syncNow": "Şimdi eşitle",
+   "syncSignIn": "Giriş yap",
+   "syncCreate": "Hesap oluştur",
+   "syncSignOut": "Çıkış yap",
+   "syncEmail": "E-posta",
+   "syncPassword": "Şifre",
+   "syncUrl": "Supabase proje adresi",
+   "syncKey": "Herkese açık anon anahtarı",
+   "syncConfirmEmail": "Gönderdiğimiz mesajdan e-postanı onayla, sonra giriş yap.",
+   "syncConflicts": "{n} düzenleme çakışmayla çözüldü (diğer sürüm saklandı)",
+   "syncSetupHint": "Verilerin bu cihazda kalır. Diğer cihazlarınla eşitlemek için giriş yap.",
+   "syncSignedInAs": "{e} olarak giriş yapıldı",
+   "syncBadUrl": "Adres https:// ile başlamalı"
+  }
+ },
+ "seasonal": {
+  "spring": {
+   "en": [
+    "New leaves are tender: check them weekly for spots and aphids.",
+    "Start feeding with a balanced fertilizer as growth picks up.",
+    "Space new seedlings well so air can move between them."
+   ],
+   "ar": [
+    "الأوراق الجديدة طرية: افحصها كل أسبوع إذا فيها بقع أو من.",
+    "بلّش سمّد بسماد متوازن لما النمو يقوى.",
+    "باعد بين الشتلات الجديدة ليتحرك الهوا بيناتها."
+   ],
+   "tr": [
+    "Yeni yapraklar hassastır: her hafta leke ve yaprak biti açısından kontrol edin.",
+    "Büyüme hızlanınca dengeli bir gübreyle beslemeye başlayın.",
+    "Aralarında hava dolaşsın diye yeni fideleri geniş aralıklarla dikin."
+   ]
+  },
+  "summer": {
+   "en": [
+    "Water early in the morning at the base; wet leaves at night invite fungus.",
+    "Hot, dry weeks favour spider mites: look under the leaves.",
+    "Mulch the soil to keep roots cool and stop soil splashing onto leaves."
+   ],
+   "ar": [
+    "اسقِ الصبح بكير عند القاعدة؛ الأوراق المبلولة بالليل بتجيب الفطريات.",
+    "الأسابيع الحامية والناشفة بتناسب الحلم: شوف تحت الأوراق.",
+    "غطّي التربة لتضل الجذور باردة ولتما يطرطش التراب عالأوراق."
+   ],
+   "tr": [
+    "Sabah erkenden dibine sulayın; geceleri ıslak kalan yapraklar mantarı davet eder.",
+    "Sıcak ve kuru haftalar kırmızı örümceği sever: yaprakların altına bakın.",
+    "Kökleri serin tutmak ve toprağın yapraklara sıçramasını önlemek için malç kullanın."
+   ]
+  },
+  "autumn": {
+   "en": [
+    "Rake up fallen leaves: many diseases spend the winter on them.",
+    "Cut back on fertilizer so plants can harden before the cold.",
+    "Cool, wet nights bring blight and mildew: keep an eye on tomatoes and potatoes."
+   ],
+   "ar": [
+    "لمّ الأوراق اللي وقعت: أمراض كتير بتقضي الشتا عليها.",
+    "خفّف السماد لتقوى النباتات قبل البرد.",
+    "الليالي الباردة والرطبة بتجيب اللفحة والبياض: انتبه عالبندورة والبطاطا."
+   ],
+   "tr": [
+    "Dökülen yaprakları toplayın: birçok hastalık kışı onların üzerinde geçirir.",
+    "Bitkiler soğuktan önce sertleşebilsin diye gübreyi azaltın.",
+    "Serin ve nemli geceler yanıklık ve külleme getirir: domates ve patateslere dikkat edin."
+   ]
+  },
+  "winter": {
+   "en": [
+    "Water indoor plants less often; soggy soil rots roots in winter.",
+    "Prune fruit trees while they are dormant and remove infected branches.",
+    "Clean pots and tools now, before the spring planting."
+   ],
+   "ar": [
+    "خفّف سقاية نباتات البيت؛ التربة المبلولة كتير بتعفّن الجذور بالشتا.",
+    "قلّم الأشجار المثمرة وهي نايمة، وشيل الأغصان المصابة.",
+    "نضّف القصاري والأدوات هلق، قبل زراعة الربيع."
+   ],
+   "tr": [
+    "İç mekân bitkilerini daha seyrek sulayın; kışın çamurlu toprak kökleri çürütür.",
+    "Meyve ağaçlarını dinlenme dönemindeyken budayın ve enfekte dalları kesin.",
+    "İlkbahar dikiminden önce saksıları ve aletleri şimdi temizleyin."
+   ]
+  }
+ },
+ "treatments": {
+  "fungus": {
+   "natural": {
+    "en": [
+     "Remove infected leaves and throw them away; do not compost them.",
+     "Water at the base in the morning so the leaves dry quickly.",
+     "Spray neem oil or a baking-soda solution (1 teaspoon per litre with a few drops of soap) every 7–10 days."
+    ],
+    "ar": [
+     "شيل الأوراق المصابة وكبّها بالزبالة، لا تحطها بالسماد.",
+     "اسقِ عند قاعدة النبتة الصبح لتنشف الأوراق بسرعة.",
+     "رش زيت النيم أو محلول بيكربونات الصودا (معلقة صغيرة لكل ليتر مع كم نقطة صابون) كل 7–10 أيام."
+    ],
+    "tr": [
+     "Enfekte yaprakları koparıp atın; kompost yapmayın.",
+     "Yaprakların çabuk kuruması için sabahları bitkinin dibine sulayın.",
+     "Her 7–10 günde bir neem yağı ya da karbonat çözeltisi (litre başına 1 çay kaşığı ve birkaç damla sabun) püskürtün."
+    ]
+   },
+   "chemical": {
+    "en": [
+     "Use a fungicide registered for this crop (for example copper, sulfur, mancozeb or chlorothalonil).",
+     "Start at the first signs and repeat at the interval on the label.",
+     "Rotate between active ingredients so the fungus does not become resistant."
+    ],
+    "ar": [
+     "استعمل مبيد فطري مسجّل لهالمحصول (مثل النحاس، الكبريت، المانكوزيب أو الكلوروثالونيل).",
+     "بلّش من أول ما تبيّن الأعراض، وعيد الرش حسب المدة المكتوبة عالعبوة.",
+     "بدّل بين المواد الفعالة لتما يصير الفطر مقاوم."
+    ],
+    "tr": [
+     "Bu ürün için ruhsatlı bir fungisit kullanın (örneğin bakır, kükürt, mankozeb veya klorotalonil).",
+     "İlk belirtilerde başlayın ve etikette yazan aralıklarla tekrarlayın.",
+     "Mantarın direnç kazanmaması için etken maddeleri dönüşümlü kullanın."
+    ]
+   }
+  },
+  "oomycete": {
+   "natural": {
+    "en": [
+     "Remove infected leaves at once, and pull out badly infected plants.",
+     "Avoid wetting the leaves, improve air flow, and do not work among wet plants.",
+     "Mulch the soil so rain does not splash it onto the leaves."
+    ],
+    "ar": [
+     "شيل الأوراق المصابة فوراً، واقلع النباتات اللي إصابتها قوية.",
+     "لا تبلّل الأوراق، خلّي الهوا يتحرك منيح، ولا تشتغل بين النباتات وهي مبلولة.",
+     "غطّي التربة (ملش) لتما المطر يطرطش التراب عالأوراق."
+    ],
+    "tr": [
+     "Enfekte yaprakları hemen koparın, ağır enfekte bitkileri sökün.",
+     "Yaprakları ıslatmayın, hava akışını artırın ve bitkiler ıslakken aralarında çalışmayın.",
+     "Yağmurun toprağı yapraklara sıçratmaması için toprağı malçlayın."
+    ]
+   },
+   "chemical": {
+    "en": [
+     "Copper-based fungicides help protect the healthy leaves.",
+     "In serious outbreaks, use a product registered against blight or downy mildew, following the label.",
+     "Spray before rainy periods: these products protect healthy tissue, they do not heal infected leaves."
+    ],
+    "ar": [
+     "المبيدات النحاسية بتساعد تحمي الأوراق السليمة.",
+     "إذا الإصابة قوية، استعمل مبيد مسجّل ضد اللفحة أو البياض الزغبي، وحسب تعليمات العبوة.",
+     "رش قبل فترات المطر: هالمبيدات بتحمي السليم، وما بتشفي الأوراق المصابة."
+    ],
+    "tr": [
+     "Bakır bazlı fungisitler sağlıklı yaprakları korumaya yardımcı olur.",
+     "Ciddi salgınlarda, mildiyö veya yanıklığa karşı ruhsatlı bir ürünü etikete uyarak kullanın.",
+     "Yağmurlu dönemlerden önce ilaçlayın: bu ürünler sağlıklı dokuyu korur, enfekte yaprakları iyileştirmez."
+    ]
+   }
+  },
+  "bacteria": {
+   "natural": {
+    "en": [
+     "Remove infected leaves and clean your tools between plants.",
+     "Keep the leaves dry and do not handle the plants when they are wet.",
+     "Rotate crops and use clean, certified seed next season."
+    ],
+    "ar": [
+     "شيل الأوراق المصابة، ونضّف أدواتك بين نبتة والتانية.",
+     "خلّي الأوراق ناشفة، ولا تلمس النباتات وهي مبلولة.",
+     "بدّل المحصول بالأرض، واستعمل بذار نضيف ومعتمد بالموسم الجاي."
+    ],
+    "tr": [
+     "Enfekte yaprakları koparın ve aletlerinizi bitkiler arasında temizleyin.",
+     "Yaprakları kuru tutun, bitkiler ıslakken onlara dokunmayın.",
+     "Ekim nöbeti uygulayın ve gelecek sezon temiz, sertifikalı tohum kullanın."
+    ]
+   },
+   "chemical": {
+    "en": [
+     "Copper-based sprays can slow the spread to healthy leaves.",
+     "Apply early and after rain, following the label.",
+     "Sprays do not cure infected leaves, so combine them with removing those leaves."
+    ],
+    "ar": [
+     "الرش بالنحاس بيبطّئ انتشار المرض عالأوراق السليمة.",
+     "رش بكير وبعد المطر، حسب تعليمات العبوة.",
+     "الرش ما بيشفي الأوراق المصابة، فلازم كمان تشيلها."
+    ],
+    "tr": [
+     "Bakır bazlı ilaçlar hastalığın sağlıklı yapraklara yayılmasını yavaşlatabilir.",
+     "Etikete uyarak erken dönemde ve yağmurdan sonra uygulayın.",
+     "İlaçlar enfekte yaprakları iyileştirmez; bu yaprakları koparmakla birlikte uygulayın."
+    ]
+   }
+  },
+  "virus": {
+   "natural": {
+    "en": [
+     "There is no cure: remove and destroy infected plants to protect the others.",
+     "Control the insects that spread it (whiteflies, aphids) with sticky traps, insect nets, or insecticidal soap.",
+     "Wash your hands and tools, and remove weeds around the plants."
+    ],
+    "ar": [
+     "ما في علاج: اقلع النباتات المصابة وأتلفها لتحمي الباقي.",
+     "كافح الحشرات اللي بتنقله (الذبابة البيضا، المن) بالمصايد اللاصقة، الشبك، أو الصابون الزراعي.",
+     "اغسل إيديك وأدواتك، وشيل الأعشاب الضارة حوالين النباتات."
+    ],
+    "tr": [
+     "Tedavisi yoktur: diğerlerini korumak için enfekte bitkileri söküp imha edin.",
+     "Virüsü taşıyan böcekleri (beyaz sinek, yaprak biti) yapışkan tuzaklar, böcek tülü veya böcek sabunuyla kontrol edin.",
+     "Ellerinizi ve aletlerinizi yıkayın, bitkilerin çevresindeki yabani otları temizleyin."
+    ]
+   },
+   "chemical": {
+    "en": [
+     "No chemical cures a plant virus.",
+     "An insecticide registered against whiteflies or aphids can reduce the spread; rotate products.",
+     "Choose resistant varieties next season."
+    ],
+    "ar": [
+     "ما في أي مبيد بيشفي فيروس النبات.",
+     "مبيد حشري مسجّل ضد الذبابة البيضا أو المن بيخفف الانتشار؛ بدّل بين المبيدات.",
+     "اختار أصناف مقاومة بالموسم الجاي."
+    ],
+    "tr": [
+     "Hiçbir kimyasal bitki virüsünü tedavi etmez.",
+     "Beyaz sinek veya yaprak bitine karşı ruhsatlı bir insektisit yayılmayı azaltabilir; ürünleri dönüşümlü kullanın.",
+     "Gelecek sezon dayanıklı çeşitler seçin."
+    ]
+   }
+  },
+  "pest": {
+   "natural": {
+    "en": [
+     "Spray the undersides of the leaves with a strong jet of water every few days.",
+     "Use insecticidal soap or neem oil, covering the undersides well.",
+     "Keep the plant well watered: mites love hot, dry, dusty conditions."
+    ],
+    "ar": [
+     "رش تحت الأوراق بمي قوية كل كم يوم.",
+     "استعمل الصابون الزراعي أو زيت النيم، وغطّي تحت الأوراق منيح.",
+     "خلّي النبتة مسقية منيح: الحلم بيحب الحر والنشفان والغبرة."
+    ],
+    "tr": [
+     "Birkaç günde bir yaprakların alt yüzeyine güçlü bir su jeti püskürtün.",
+     "Alt yüzeyleri iyice kaplayarak böcek sabunu veya neem yağı kullanın.",
+     "Bitkiyi iyi sulayın: akarlar sıcak, kuru ve tozlu ortamı sever."
+    ]
+   },
+   "chemical": {
+    "en": [
+     "Use a miticide (acaricide) registered for this crop; ordinary insecticides often do not work on mites.",
+     "Repeat as the label says, to catch newly hatched mites.",
+     "Rotate products to avoid resistance and to protect helpful predatory mites."
+    ],
+    "ar": [
+     "استعمل مبيد أكاروسي مسجّل لهالمحصول؛ المبيدات الحشرية العادية غالباً ما بتأثر عالحلم.",
+     "عيد الرش حسب العبوة، لتلحق الحلم اللي فقس جديد.",
+     "بدّل بين المبيدات لتما يصير مقاوم، ولتحمي الحلم المفترس المفيد."
+    ],
+    "tr": [
+     "Bu ürün için ruhsatlı bir akarisit kullanın; sıradan insektisitler akarlarda çoğu zaman işe yaramaz.",
+     "Yeni çıkan akarları da yakalamak için etikette yazdığı gibi tekrarlayın.",
+     "Direnci önlemek ve faydalı avcı akarları korumak için ürünleri dönüşümlü kullanın."
+    ]
+   }
+  }
+ }
+}

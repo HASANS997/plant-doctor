@@ -1,0 +1,125 @@
+{
+  "_comment": "Shared data model of Plant Doctor (phone app + PC app). This file is the source of truth: the phone reads it from assets/db/, the PC gets a copy from sync_phone_texts.py. Both apps validate records with it, and their tests check that the SQL migrations create exactly these columns. Types: uuid (TEXT, lowercase RFC 4122), text, int, real, bool (INTEGER 0/1), timestamp (TEXT, UTC ISO 8601 with milliseconds and Z, e.g. 2026-10-31T14:03:22.123Z), path (TEXT, relative to the data folder with / separators, e.g. images/<uuid>.jpg).",
+  "schema_version": 2,
+  "timestamp_format": "yyyy-MM-ddTHH:mm:ss.SSSZ",
+  "undo_seconds": 5,
+  "entities": {
+    "plants": {
+      "key": "plant_id",
+      "fields": {
+        "plant_id": {"type": "uuid", "required": true},
+        "name": {"type": "text", "required": true, "min_length": 1, "max_length": 80},
+        "species": {"type": "text", "required": true, "min_length": 1, "max_length": 80},
+        "image_path": {"type": "path"},
+        "location": {"type": "text", "max_length": 120},
+        "date_added": {"type": "timestamp", "required": true},
+        "notes": {"type": "text", "max_length": 4000},
+        "is_favorite": {"type": "bool", "required": true, "default": false},
+        "updated_at": {"type": "timestamp", "required": true}
+      }
+    },
+    "scans": {
+      "key": "scan_id",
+      "fields": {
+        "scan_id": {"type": "uuid", "required": true},
+        "plant_id": {"type": "uuid", "required": true, "references": "plants", "on_delete": "cascade"},
+        "scan_date": {"type": "timestamp", "required": true},
+        "image_path": {"type": "path", "required": true},
+        "disease_name": {"type": "text", "required": true, "min_length": 1},
+        "confidence_score": {"type": "real", "required": true, "min": 0, "max": 1},
+        "severity": {"type": "text", "required": true, "enum": ["none", "low", "medium", "high"]},
+        "symptoms": {"type": "text"},
+        "diagnosis_notes": {"type": "text", "max_length": 4000},
+        "thermal_image_path": {"type": "path"},
+        "thermal_type": {"type": "text", "enum": ["actual", "estimated"]},
+        "status": {"type": "text", "required": true, "enum": ["healthy", "active", "treating", "resolved", "uncertain"]},
+        "plant_ratio": {"type": "real", "min": 0, "max": 1},
+        "looks_like_leaf": {"type": "bool", "required": true, "default": true},
+        "photo_count": {"type": "int", "required": true, "default": 1, "min": 1},
+        "agree_count": {"type": "int", "required": true, "default": 1, "min": 0},
+        "model_ms": {"type": "real", "min": 0},
+        "total_ms": {"type": "real", "min": 0},
+        "device": {"type": "text"},
+        "image_hash": {"type": "text"},
+        "session_hash": {"type": "text"},
+        "deleted_at": {"type": "timestamp"},
+        "updated_at": {"type": "timestamp", "required": true}
+      }
+    },
+    "scan_predictions": {
+      "key": ["scan_id", "rank"],
+      "fields": {
+        "scan_id": {"type": "uuid", "required": true, "references": "scans", "on_delete": "cascade"},
+        "rank": {"type": "int", "required": true, "min": 1},
+        "class_id": {"type": "text", "required": true, "min_length": 1},
+        "probability": {"type": "real", "required": true, "min": 0, "max": 1}
+      }
+    },
+    "treatments": {
+      "key": "treatment_id",
+      "fields": {
+        "treatment_id": {"type": "uuid", "required": true},
+        "plant_id": {"type": "uuid", "required": true, "references": "plants", "on_delete": "cascade"},
+        "scan_id": {"type": "uuid", "references": "scans", "on_delete": "set_null"},
+        "treatment_name": {"type": "text", "required": true, "min_length": 1, "max_length": 120},
+        "description": {"type": "text", "max_length": 8000},
+        "start_date": {"type": "timestamp", "required": true},
+        "end_date": {"type": "timestamp", "not_before": "start_date"},
+        "status": {"type": "text", "required": true, "enum": ["pending", "in_progress", "completed", "cancelled"]},
+        "notes": {"type": "text", "max_length": 4000},
+        "updated_at": {"type": "timestamp", "required": true}
+      }
+    },
+    "treatment_tasks": {
+      "key": "task_id",
+      "fields": {
+        "task_id": {"type": "uuid", "required": true},
+        "treatment_id": {"type": "uuid", "required": true, "references": "treatments", "on_delete": "cascade"},
+        "title": {"type": "text", "required": true, "min_length": 1, "max_length": 200},
+        "description": {"type": "text", "max_length": 4000},
+        "due_date": {"type": "timestamp"},
+        "is_completed": {"type": "bool", "required": true, "default": false},
+        "completed_at": {"type": "timestamp"},
+        "sort_order": {"type": "int", "required": true, "default": 0, "min": 0},
+        "updated_at": {"type": "timestamp", "required": true}
+      }
+    },
+    "plant_progress": {
+      "key": "progress_id",
+      "fields": {
+        "progress_id": {"type": "uuid", "required": true},
+        "plant_id": {"type": "uuid", "required": true, "references": "plants", "on_delete": "cascade"},
+        "scan_id": {"type": "uuid", "references": "scans", "on_delete": "set_null"},
+        "image_path": {"type": "path"},
+        "record_date": {"type": "timestamp", "required": true},
+        "health_score": {"type": "real", "min": 0, "max": 100},
+        "notes": {"type": "text", "max_length": 4000},
+        "updated_at": {"type": "timestamp", "required": true}
+      }
+    },
+    "reminders": {
+      "key": "reminder_id",
+      "fields": {
+        "reminder_id": {"type": "uuid", "required": true},
+        "plant_id": {"type": "uuid", "references": "plants", "on_delete": "cascade"},
+        "treatment_id": {"type": "uuid", "references": "treatments", "on_delete": "set_null"},
+        "title": {"type": "text", "required": true, "min_length": 1, "max_length": 120},
+        "description": {"type": "text", "max_length": 4000},
+        "reminder_type": {"type": "text", "required": true, "enum": ["watering", "fertilizing", "treatment", "re_scan"]},
+        "scheduled_at": {"type": "timestamp", "required": true},
+        "repeat_rule": {"type": "text", "pattern": "^FREQ=DAILY;INTERVAL=[1-9][0-9]{0,2}$"},
+        "is_enabled": {"type": "bool", "required": true, "default": true},
+        "last_triggered_at": {"type": "timestamp"},
+        "updated_at": {"type": "timestamp", "required": true}
+      }
+    }
+  },
+  "sync_tables": ["plants", "scans", "treatments", "treatment_tasks", "plant_progress", "reminders"],
+  "cloud": {
+    "_comment": "Cloud sync (Supabase), see SYNC.md and supabase/migrations/. Tables sync in sync_tables order (parents first). Image files go to a private storage bucket under <user id>/<sha256>.<ext>; the cloud table images maps each images/<file> path to its file. local_only_fields never leave the device (a scan waiting for Undo).",
+    "bucket": "plant-images",
+    "pull_overlap_seconds": 15,
+    "page_size": 500,
+    "local_only_fields": {"scans": ["deleted_at"]}
+  }
+}

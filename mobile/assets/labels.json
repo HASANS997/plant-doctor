@@ -1,0 +1,538 @@
+{
+ "input_size": 224,
+ "classes": [
+  {
+   "id": "Apple___Apple_scab",
+   "healthy": false,
+   "plant": {
+    "ar": "تفاح",
+    "en": "Apple",
+    "tr": "Elma"
+   },
+   "disease": {
+    "ar": "جرب التفاح",
+    "en": "Apple scab",
+    "tr": "Karaleke"
+   }
+  },
+  {
+   "id": "Apple___Black_rot",
+   "healthy": false,
+   "plant": {
+    "ar": "تفاح",
+    "en": "Apple",
+    "tr": "Elma"
+   },
+   "disease": {
+    "ar": "العفن الأسود",
+    "en": "Black rot",
+    "tr": "Siyah çürüklük"
+   }
+  },
+  {
+   "id": "Apple___Cedar_apple_rust",
+   "healthy": false,
+   "plant": {
+    "ar": "تفاح",
+    "en": "Apple",
+    "tr": "Elma"
+   },
+   "disease": {
+    "ar": "صدأ التفاح الأرزي",
+    "en": "Cedar apple rust",
+    "tr": "Sedir-elma pası"
+   }
+  },
+  {
+   "id": "Apple___healthy",
+   "healthy": true,
+   "plant": {
+    "ar": "تفاح",
+    "en": "Apple",
+    "tr": "Elma"
+   },
+   "disease": {
+    "ar": "سليمة",
+    "en": "Healthy",
+    "tr": "Sağlıklı"
+   }
+  },
+  {
+   "id": "Blueberry___healthy",
+   "healthy": true,
+   "plant": {
+    "ar": "توت أزرق",
+    "en": "Blueberry",
+    "tr": "Yaban mersini"
+   },
+   "disease": {
+    "ar": "سليمة",
+    "en": "Healthy",
+    "tr": "Sağlıklı"
+   }
+  },
+  {
+   "id": "Cherry_(including_sour)___Powdery_mildew",
+   "healthy": false,
+   "plant": {
+    "ar": "كرز",
+    "en": "Cherry",
+    "tr": "Kiraz"
+   },
+   "disease": {
+    "ar": "البياض الدقيقي",
+    "en": "Powdery mildew",
+    "tr": "Külleme"
+   }
+  },
+  {
+   "id": "Cherry_(including_sour)___healthy",
+   "healthy": true,
+   "plant": {
+    "ar": "كرز",
+    "en": "Cherry",
+    "tr": "Kiraz"
+   },
+   "disease": {
+    "ar": "سليمة",
+    "en": "Healthy",
+    "tr": "Sağlıklı"
+   }
+  },
+  {
+   "id": "Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot",
+   "healthy": false,
+   "plant": {
+    "ar": "ذرة",
+    "en": "Corn",
+    "tr": "Mısır"
+   },
+   "disease": {
+    "ar": "تبقع الأوراق الرمادي",
+    "en": "Gray leaf spot (Cercospora)",
+    "tr": "Gri yaprak lekesi (Cercospora)"
+   }
+  },
+  {
+   "id": "Corn_(maize)___Common_rust_",
+   "healthy": false,
+   "plant": {
+    "ar": "ذرة",
+    "en": "Corn",
+    "tr": "Mısır"
+   },
+   "disease": {
+    "ar": "الصدأ الشائع",
+    "en": "Common rust",
+    "tr": "Yaygın pas"
+   }
+  },
+  {
+   "id": "Corn_(maize)___Northern_Leaf_Blight",
+   "healthy": false,
+   "plant": {
+    "ar": "ذرة",
+    "en": "Corn",
+    "tr": "Mısır"
+   },
+   "disease": {
+    "ar": "لفحة الأوراق الشمالية",
+    "en": "Northern leaf blight",
+    "tr": "Kuzey yaprak yanıklığı"
+   }
+  },
+  {
+   "id": "Corn_(maize)___healthy",
+   "healthy": true,
+   "plant": {
+    "ar": "ذرة",
+    "en": "Corn",
+    "tr": "Mısır"
+   },
+   "disease": {
+    "ar": "سليمة",
+    "en": "Healthy",
+    "tr": "Sağlıklı"
+   }
+  },
+  {
+   "id": "Grape___Black_rot",
+   "healthy": false,
+   "plant": {
+    "ar": "عنب",
+    "en": "Grape",
+    "tr": "Üzüm"
+   },
+   "disease": {
+    "ar": "العفن الأسود",
+    "en": "Black rot",
+    "tr": "Siyah çürüklük"
+   }
+  },
+  {
+   "id": "Grape___Esca_(Black_Measles)",
+   "healthy": false,
+   "plant": {
+    "ar": "عنب",
+    "en": "Grape",
+    "tr": "Üzüm"
+   },
+   "disease": {
+    "ar": "مرض الإسكا (الحصبة السوداء)",
+    "en": "Esca (black measles)",
+    "tr": "Esca hastalığı"
+   }
+  },
+  {
+   "id": "Grape___Leaf_blight_(Isariopsis_Leaf_Spot)",
+   "healthy": false,
+   "plant": {
+    "ar": "عنب",
+    "en": "Grape",
+    "tr": "Üzüm"
+   },
+   "disease": {
+    "ar": "تبقع الأوراق (إيزاريوبسيس)",
+    "en": "Leaf blight (Isariopsis leaf spot)",
+    "tr": "Yaprak lekesi (Isariopsis)"
+   }
+  },
+  {
+   "id": "Grape___healthy",
+   "healthy": true,
+   "plant": {
+    "ar": "عنب",
+    "en": "Grape",
+    "tr": "Üzüm"
+   },
+   "disease": {
+    "ar": "سليمة",
+    "en": "Healthy",
+    "tr": "Sağlıklı"
+   }
+  },
+  {
+   "id": "Orange___Haunglongbing_(Citrus_greening)",
+   "healthy": false,
+   "plant": {
+    "ar": "برتقال",
+    "en": "Orange",
+    "tr": "Portakal"
+   },
+   "disease": {
+    "ar": "اخضرار الحمضيات",
+    "en": "Huanglongbing (citrus greening)",
+    "tr": "Turunçgil yeşillenme hastalığı (HLB)"
+   }
+  },
+  {
+   "id": "Peach___Bacterial_spot",
+   "healthy": false,
+   "plant": {
+    "ar": "دراق",
+    "en": "Peach",
+    "tr": "Şeftali"
+   },
+   "disease": {
+    "ar": "التبقع البكتيري",
+    "en": "Bacterial spot",
+    "tr": "Bakteriyel leke"
+   }
+  },
+  {
+   "id": "Peach___healthy",
+   "healthy": true,
+   "plant": {
+    "ar": "دراق",
+    "en": "Peach",
+    "tr": "Şeftali"
+   },
+   "disease": {
+    "ar": "سليمة",
+    "en": "Healthy",
+    "tr": "Sağlıklı"
+   }
+  },
+  {
+   "id": "Pepper,_bell___Bacterial_spot",
+   "healthy": false,
+   "plant": {
+    "ar": "فلفل حلو",
+    "en": "Bell pepper",
+    "tr": "Dolmalık biber"
+   },
+   "disease": {
+    "ar": "التبقع البكتيري",
+    "en": "Bacterial spot",
+    "tr": "Bakteriyel leke"
+   }
+  },
+  {
+   "id": "Pepper,_bell___healthy",
+   "healthy": true,
+   "plant": {
+    "ar": "فلفل حلو",
+    "en": "Bell pepper",
+    "tr": "Dolmalık biber"
+   },
+   "disease": {
+    "ar": "سليمة",
+    "en": "Healthy",
+    "tr": "Sağlıklı"
+   }
+  },
+  {
+   "id": "Potato___Early_blight",
+   "healthy": false,
+   "plant": {
+    "ar": "بطاطا",
+    "en": "Potato",
+    "tr": "Patates"
+   },
+   "disease": {
+    "ar": "اللفحة المبكرة",
+    "en": "Early blight",
+    "tr": "Erken yanıklık"
+   }
+  },
+  {
+   "id": "Potato___Late_blight",
+   "healthy": false,
+   "plant": {
+    "ar": "بطاطا",
+    "en": "Potato",
+    "tr": "Patates"
+   },
+   "disease": {
+    "ar": "اللفحة المتأخرة",
+    "en": "Late blight",
+    "tr": "Geç yanıklık (mildiyö)"
+   }
+  },
+  {
+   "id": "Potato___healthy",
+   "healthy": true,
+   "plant": {
+    "ar": "بطاطا",
+    "en": "Potato",
+    "tr": "Patates"
+   },
+   "disease": {
+    "ar": "سليمة",
+    "en": "Healthy",
+    "tr": "Sağlıklı"
+   }
+  },
+  {
+   "id": "Raspberry___healthy",
+   "healthy": true,
+   "plant": {
+    "ar": "توت العليق",
+    "en": "Raspberry",
+    "tr": "Ahududu"
+   },
+   "disease": {
+    "ar": "سليمة",
+    "en": "Healthy",
+    "tr": "Sağlıklı"
+   }
+  },
+  {
+   "id": "Soybean___healthy",
+   "healthy": true,
+   "plant": {
+    "ar": "فول الصويا",
+    "en": "Soybean",
+    "tr": "Soya fasulyesi"
+   },
+   "disease": {
+    "ar": "سليمة",
+    "en": "Healthy",
+    "tr": "Sağlıklı"
+   }
+  },
+  {
+   "id": "Squash___Powdery_mildew",
+   "healthy": false,
+   "plant": {
+    "ar": "كوسا",
+    "en": "Squash",
+    "tr": "Kabak"
+   },
+   "disease": {
+    "ar": "البياض الدقيقي",
+    "en": "Powdery mildew",
+    "tr": "Külleme"
+   }
+  },
+  {
+   "id": "Strawberry___Leaf_scorch",
+   "healthy": false,
+   "plant": {
+    "ar": "فراولة",
+    "en": "Strawberry",
+    "tr": "Çilek"
+   },
+   "disease": {
+    "ar": "احتراق الأوراق",
+    "en": "Leaf scorch",
+    "tr": "Yaprak yanıklığı"
+   }
+  },
+  {
+   "id": "Strawberry___healthy",
+   "healthy": true,
+   "plant": {
+    "ar": "فراولة",
+    "en": "Strawberry",
+    "tr": "Çilek"
+   },
+   "disease": {
+    "ar": "سليمة",
+    "en": "Healthy",
+    "tr": "Sağlıklı"
+   }
+  },
+  {
+   "id": "Tomato___Bacterial_spot",
+   "healthy": false,
+   "plant": {
+    "ar": "بندورة",
+    "en": "Tomato",
+    "tr": "Domates"
+   },
+   "disease": {
+    "ar": "التبقع البكتيري",
+    "en": "Bacterial spot",
+    "tr": "Bakteriyel leke"
+   }
+  },
+  {
+   "id": "Tomato___Early_blight",
+   "healthy": false,
+   "plant": {
+    "ar": "بندورة",
+    "en": "Tomato",
+    "tr": "Domates"
+   },
+   "disease": {
+    "ar": "اللفحة المبكرة",
+    "en": "Early blight",
+    "tr": "Erken yanıklık"
+   }
+  },
+  {
+   "id": "Tomato___Late_blight",
+   "healthy": false,
+   "plant": {
+    "ar": "بندورة",
+    "en": "Tomato",
+    "tr": "Domates"
+   },
+   "disease": {
+    "ar": "اللفحة المتأخرة",
+    "en": "Late blight",
+    "tr": "Geç yanıklık (mildiyö)"
+   }
+  },
+  {
+   "id": "Tomato___Leaf_Mold",
+   "healthy": false,
+   "plant": {
+    "ar": "بندورة",
+    "en": "Tomato",
+    "tr": "Domates"
+   },
+   "disease": {
+    "ar": "عفن الأوراق",
+    "en": "Leaf mold",
+    "tr": "Yaprak küfü"
+   }
+  },
+  {
+   "id": "Tomato___Septoria_leaf_spot",
+   "healthy": false,
+   "plant": {
+    "ar": "بندورة",
+    "en": "Tomato",
+    "tr": "Domates"
+   },
+   "disease": {
+    "ar": "تبقع السبتوريا",
+    "en": "Septoria leaf spot",
+    "tr": "Septoria yaprak lekesi"
+   }
+  },
+  {
+   "id": "Tomato___Spider_mites Two-spotted_spider_mite",
+   "healthy": false,
+   "plant": {
+    "ar": "بندورة",
+    "en": "Tomato",
+    "tr": "Domates"
+   },
+   "disease": {
+    "ar": "العنكبوت الأحمر",
+    "en": "Spider mites (two-spotted)",
+    "tr": "Kırmızı örümcek (iki noktalı)"
+   }
+  },
+  {
+   "id": "Tomato___Target_Spot",
+   "healthy": false,
+   "plant": {
+    "ar": "بندورة",
+    "en": "Tomato",
+    "tr": "Domates"
+   },
+   "disease": {
+    "ar": "التبقع الهدفي",
+    "en": "Target spot",
+    "tr": "Hedef leke"
+   }
+  },
+  {
+   "id": "Tomato___Tomato_Yellow_Leaf_Curl_Virus",
+   "healthy": false,
+   "plant": {
+    "ar": "بندورة",
+    "en": "Tomato",
+    "tr": "Domates"
+   },
+   "disease": {
+    "ar": "فيروس تجعد واصفرار الأوراق",
+    "en": "Yellow leaf curl virus",
+    "tr": "Sarı yaprak kıvırcıklık virüsü"
+   }
+  },
+  {
+   "id": "Tomato___Tomato_mosaic_virus",
+   "healthy": false,
+   "plant": {
+    "ar": "بندورة",
+    "en": "Tomato",
+    "tr": "Domates"
+   },
+   "disease": {
+    "ar": "فيروس الموزاييك",
+    "en": "Mosaic virus",
+    "tr": "Mozaik virüsü"
+   }
+  },
+  {
+   "id": "Tomato___healthy",
+   "healthy": true,
+   "plant": {
+    "ar": "بندورة",
+    "en": "Tomato",
+    "tr": "Domates"
+   },
+   "disease": {
+    "ar": "سليمة",
+    "en": "Healthy",
+    "tr": "Sağlıklı"
+   }
+  }
+ ],
+ "leaf_threshold": 0.3363
+}

@@ -1,0 +1,36 @@
+name: plant_doctor
+description: "Plant disease detection from leaf photos (PlantVillage, 38 classes). Runs offline with TensorFlow Lite."
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  tflite_flutter: ^0.12.1   # تشغيل موديل TensorFlow Lite على الموبايل
+  image_picker: ^1.1.2      # الكاميرا والمعرض
+  image: ^4.2.0             # قراءة الصورة وتغيير حجمها
+  cupertino_icons: ^1.0.8
+  camera: ^0.12.2
+  sqlite3: ^3.8.0
+  uuid: ^4.6.0
+  http: ^1.6.0
+  connectivity_plus: ^7.3.2
+  crypto: ^3.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/plant_disease.tflite
+    - assets/labels.json
+    - assets/disease_info.json
+    - assets/splash_logo.png
+    - assets/db/
+    - assets/db/migrations/

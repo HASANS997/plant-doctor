@@ -1,0 +1,11 @@
+# للتشغيل جوا WSL2 (Ubuntu) مع كرت NVIDIA
+tensorflow[and-cuda]
+opencv-python-headless
+scikit-learn
+pandas
+matplotlib
+gradio
+jupyterlab
+ipykernel
+fpdf2>=2.9
+uharfbuzz

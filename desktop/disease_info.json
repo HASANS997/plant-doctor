@@ -1,0 +1,558 @@
+{
+ "types": {
+  "fungus": {
+   "ar": "مرض فطري",
+   "en": "Fungal disease",
+   "tr": "Mantar hastalığı"
+  },
+  "oomycete": {
+   "ar": "مرض فطري بيضي (أوميسيت)",
+   "en": "Water mold (oomycete) disease",
+   "tr": "Oomiset (su küfü) hastalığı"
+  },
+  "bacteria": {
+   "ar": "مرض بكتيري",
+   "en": "Bacterial disease",
+   "tr": "Bakteriyel hastalık"
+  },
+  "virus": {
+   "ar": "مرض فيروسي",
+   "en": "Viral disease",
+   "tr": "Viral hastalık"
+  },
+  "pest": {
+   "ar": "آفة (حلم)",
+   "en": "Pest (mite)",
+   "tr": "Zararlı (akar)"
+  },
+  "healthy": {
+   "ar": "سليمة",
+   "en": "Healthy",
+   "tr": "Sağlıklı"
+  }
+ },
+ "diseases": {
+  "healthy": {
+   "type": "healthy",
+   "symptoms": {
+    "en": "No signs of disease were detected on this leaf.",
+    "ar": "لم تظهر علامات مرض على هذه الورقة.",
+    "tr": "Bu yaprakta hastalık belirtisi görülmedi."
+   },
+   "tips": {
+    "en": [
+     "Check the leaves every week, especially the undersides.",
+     "Water at the base of the plant, not over the leaves.",
+     "Keep enough space between plants for good air flow."
+    ],
+    "ar": [
+     "افحص الأوراق كل أسبوع، خاصة من الأسفل.",
+     "اسقِ عند قاعدة النبتة وليس فوق الأوراق.",
+     "اترك مسافة كافية بين النباتات ليتحرك الهواء."
+    ],
+    "tr": [
+     "Yaprakları, özellikle alt yüzeylerini, her hafta kontrol edin.",
+     "Yaprakların üzerine değil, bitkinin dibine sulayın.",
+     "İyi hava akışı için bitkiler arasında yeterli mesafe bırakın."
+    ]
+   }
+  },
+  "Apple_scab": {
+   "type": "fungus",
+   "symptoms": {
+    "en": "Olive-green to dark, velvety spots on leaves and fruit. Badly infected leaves turn yellow and drop.",
+    "ar": "بقع زيتونية إلى داكنة بملمس مخملي على الأوراق والثمار، والأوراق المصابة بشدة تصفرّ وتتساقط.",
+    "tr": "Yapraklarda ve meyvelerde zeytin yeşili ile koyu renkli, kadifemsi lekeler. Ağır enfekte yapraklar sararıp dökülür."
+   },
+   "tips": {
+    "en": [
+     "Rake and destroy fallen leaves in autumn; the fungus survives the winter on them.",
+     "Prune the tree to let air and sunlight in.",
+     "Choose scab-resistant varieties; ask a local expert about spring fungicide sprays."
+    ],
+    "ar": [
+     "اجمع الأوراق المتساقطة في الخريف وتخلّص منها، فالفطر يقضي الشتاء عليها.",
+     "قلّم الشجرة ليدخل الهواء والشمس.",
+     "اختر أصنافاً مقاومة، واستشر مختصاً محلياً بشأن الرش الوقائي في الربيع."
+    ],
+    "tr": [
+     "Sonbaharda dökülen yaprakları toplayıp imha edin; mantar kışı bunların üzerinde geçirir.",
+     "Hava ve güneş alması için ağacı budayın.",
+     "Dayanıklı çeşitler seçin; ilkbahar ilaçlaması için yerel bir uzmana danışın."
+    ]
+   }
+  },
+  "Black_rot": {
+   "type": "fungus",
+   "symptoms": {
+    "en": "Brown leaf spots, often with a purple or dark border. Infected fruit rots and shrivels into hard black 'mummies'.",
+    "ar": "بقع بنية على الأوراق غالباً بحافة أرجوانية أو داكنة، والثمار المصابة تتعفن وتجف وتتحول إلى ثمار سوداء محنّطة.",
+    "tr": "Yapraklarda genellikle mor veya koyu kenarlı kahverengi lekeler. Enfekte meyveler çürür ve sert siyah 'mumyalara' dönüşür."
+   },
+   "tips": {
+    "en": [
+     "Remove mummified fruit and dead or infected branches.",
+     "Prune to improve air flow and help leaves dry quickly.",
+     "Ask a local expert about a preventive fungicide program."
+    ],
+    "ar": [
+     "أزل الثمار المحنّطة والأغصان الميتة أو المصابة.",
+     "قلّم النبات ليتحسن مرور الهواء وتجف الأوراق بسرعة.",
+     "استشر مختصاً محلياً بشأن برنامج رش وقائي."
+    ],
+    "tr": [
+     "Mumyalaşmış meyveleri ve ölü veya enfekte dalları uzaklaştırın.",
+     "Hava akışını artırmak ve yaprakların çabuk kurumasını sağlamak için budayın.",
+     "Koruyucu ilaçlama programı için yerel bir uzmana danışın."
+    ]
+   }
+  },
+  "Cedar_apple_rust": {
+   "type": "fungus",
+   "symptoms": {
+    "en": "Bright yellow-orange spots on the upper side of the leaves. The fungus needs juniper (cedar) trees nearby to complete its life cycle.",
+    "ar": "بقع صفراء برتقالية زاهية على السطح العلوي للأوراق. يحتاج الفطر إلى أشجار العرعر القريبة ليكمل دورة حياته.",
+    "tr": "Yaprakların üst yüzeyinde parlak sarı-turuncu lekeler. Mantarın yaşam döngüsünü tamamlaması için yakında ardıç (sedir) ağaçları gerekir."
+   },
+   "tips": {
+    "en": [
+     "Remove nearby juniper trees or the orange galls on them, if possible.",
+     "Plant rust-resistant apple varieties.",
+     "Preventive sprays in spring are the most effective; ask a local expert."
+    ],
+    "ar": [
+     "أزل أشجار العرعر القريبة أو الأورام البرتقالية عليها إن أمكن.",
+     "ازرع أصناف تفاح مقاومة للصدأ.",
+     "الرش الوقائي في الربيع هو الأكثر فاعلية، استشر مختصاً محلياً."
+    ],
+    "tr": [
+     "Mümkünse yakındaki ardıçları veya üzerlerindeki turuncu urları kaldırın.",
+     "Pasa dayanıklı elma çeşitleri dikin.",
+     "En etkili yöntem ilkbaharda koruyucu ilaçlamadır; yerel bir uzmana danışın."
+    ]
+   }
+  },
+  "Powdery_mildew": {
+   "type": "fungus",
+   "symptoms": {
+    "en": "White, powdery patches on leaves and young shoots. Leaves may curl, yellow and dry.",
+    "ar": "بقع بيضاء تشبه البودرة على الأوراق والأفرع الصغيرة، وقد تلتف الأوراق وتصفرّ وتجف.",
+    "tr": "Yapraklarda ve genç sürgünlerde beyaz, pudramsı lekeler. Yapraklar kıvrılabilir, sararabilir ve kuruyabilir."
+   },
+   "tips": {
+    "en": [
+     "Improve air flow and give the plant enough sunlight.",
+     "Remove the most infected leaves and avoid too much nitrogen fertilizer.",
+     "Sulfur or other approved fungicides work best when used early."
+    ],
+    "ar": [
+     "حسّن مرور الهواء وأعطِ النبتة شمساً كافية.",
+     "أزل الأوراق الأكثر إصابة وتجنّب الإكثار من السماد النيتروجيني.",
+     "الكبريت أو المبيدات الفطرية المعتمدة تعطي أفضل نتيجة عند استخدامها مبكراً."
+    ],
+    "tr": [
+     "Hava akışını iyileştirin ve bitkinin yeterli güneş almasını sağlayın.",
+     "En çok etkilenen yaprakları uzaklaştırın ve aşırı azotlu gübreden kaçının.",
+     "Kükürt veya onaylı diğer fungisitler erken kullanıldığında en iyi sonucu verir."
+    ]
+   }
+  },
+  "Cercospora_leaf_spot Gray_leaf_spot": {
+   "type": "fungus",
+   "symptoms": {
+    "en": "Long, narrow, rectangular gray to tan spots running between the leaf veins.",
+    "ar": "بقع طويلة ضيقة مستطيلة رمادية إلى بنية فاتحة تمتد بين عروق الورقة.",
+    "tr": "Yaprak damarları arasında uzanan uzun, dar, dikdörtgen gri ile açık kahverengi lekeler."
+   },
+   "tips": {
+    "en": [
+     "Rotate corn with other crops.",
+     "Manage infected crop residue after harvest.",
+     "Plant resistant hybrids."
+    ],
+    "ar": [
+     "طبّق الدورة الزراعية ولا تزرع الذرة في نفس المكان كل سنة.",
+     "تخلّص من بقايا المحصول المصابة بعد الحصاد.",
+     "ازرع هجناً مقاومة."
+    ],
+    "tr": [
+     "Mısırı başka ürünlerle münavebeye sokun.",
+     "Hasattan sonra enfekte bitki artıklarını yönetin.",
+     "Dayanıklı hibritler ekin."
+    ]
+   }
+  },
+  "Common_rust_": {
+   "type": "fungus",
+   "symptoms": {
+    "en": "Small, raised, cinnamon-brown powdery pustules on both sides of the leaf.",
+    "ar": "بثور صغيرة بارزة بلون القرفة بملمس مسحوقي على وجهي الورقة.",
+    "tr": "Yaprağın her iki yüzünde küçük, kabarık, tarçın kahverengisi tozlu püstüller."
+   },
+   "tips": {
+    "en": [
+     "Plant resistant hybrids; this is the main control method.",
+     "Fungicides are usually needed only when the disease starts early and is severe."
+    ],
+    "ar": [
+     "ازرع هجناً مقاومة، وهذه هي الطريقة الأساسية للمكافحة.",
+     "المبيدات الفطرية غالباً لا تلزم إلا إذا بدأ المرض مبكراً وبشدة."
+    ],
+    "tr": [
+     "Dayanıklı hibritler ekin; asıl mücadele yöntemi budur.",
+     "Fungisit genellikle yalnızca hastalık erken ve şiddetli başladığında gerekir."
+    ]
+   }
+  },
+  "Northern_Leaf_Blight": {
+   "type": "fungus",
+   "symptoms": {
+    "en": "Long, cigar-shaped gray-green to tan lesions on the leaves.",
+    "ar": "بقع طويلة على شكل سيجار بلون رمادي مخضر إلى بني فاتح على الأوراق.",
+    "tr": "Yapraklarda uzun, puro şeklinde gri-yeşil ile açık kahverengi lekeler."
+   },
+   "tips": {
+    "en": [
+     "Plant resistant hybrids.",
+     "Rotate crops and manage infected residue.",
+     "Ask a local expert about fungicides if the disease appears before flowering."
+    ],
+    "ar": [
+     "ازرع هجناً مقاومة.",
+     "طبّق الدورة الزراعية وتخلّص من البقايا المصابة.",
+     "استشر مختصاً محلياً بشأن المبيدات إذا ظهر المرض قبل الإزهار."
+    ],
+    "tr": [
+     "Dayanıklı hibritler ekin.",
+     "Ürün münavebesi yapın ve enfekte artıkları yönetin.",
+     "Hastalık çiçeklenmeden önce görülürse fungisitler için yerel bir uzmana danışın."
+    ]
+   }
+  },
+  "Esca_(Black_Measles)": {
+   "type": "fungus",
+   "symptoms": {
+    "en": "'Tiger-stripe' leaves: yellow or red-brown areas between the veins. Berries may show small dark spots. It is a disease of the vine's wood.",
+    "ar": "أوراق مخططة تشبه جلد النمر: مناطق صفراء أو بنية محمرة بين العروق، وقد تظهر بقع داكنة صغيرة على الحبات. هو مرض يصيب خشب الكرمة.",
+    "tr": "'Kaplan çizgili' yapraklar: damarlar arasında sarı veya kırmızı-kahverengi alanlar. Tanelerde küçük koyu lekeler olabilir. Asmanın odun dokusunun hastalığıdır."
+   },
+   "tips": {
+    "en": [
+     "Prune in dry weather and protect large pruning wounds.",
+     "Remove and burn dead or infected wood.",
+     "There is no cure once the trunk is infected; prevention is the key."
+    ],
+    "ar": [
+     "قلّم في الطقس الجاف واحمِ جروح التقليم الكبيرة.",
+     "أزل الخشب الميت أو المصاب واحرقه.",
+     "لا يوجد علاج بعد إصابة الجذع، فالوقاية هي الأساس."
+    ],
+    "tr": [
+     "Kuru havada budama yapın ve büyük budama yaralarını koruyun.",
+     "Ölü veya enfekte odunu kesip yakın.",
+     "Gövde bir kez enfekte olursa tedavisi yoktur; önemli olan önlemdir."
+    ]
+   }
+  },
+  "Leaf_blight_(Isariopsis_Leaf_Spot)": {
+   "type": "fungus",
+   "symptoms": {
+    "en": "Irregular dark brown spots on the leaves. Badly affected leaves dry out and fall early.",
+    "ar": "بقع بنية داكنة غير منتظمة على الأوراق، والأوراق المصابة بشدة تجف وتتساقط مبكراً.",
+    "tr": "Yapraklarda düzensiz koyu kahverengi lekeler. Ağır etkilenen yapraklar kurur ve erken dökülür."
+   },
+   "tips": {
+    "en": [
+     "Remove infected leaves and fallen debris.",
+     "Improve air flow in the vine canopy.",
+     "Ask a local expert about a fungicide program."
+    ],
+    "ar": [
+     "أزل الأوراق المصابة والمخلفات المتساقطة.",
+     "حسّن مرور الهواء داخل الكرمة.",
+     "استشر مختصاً محلياً بشأن برنامج رش."
+    ],
+    "tr": [
+     "Enfekte yaprakları ve dökülen artıkları uzaklaştırın.",
+     "Asma yaprak örtüsünde hava akışını iyileştirin.",
+     "İlaçlama programı için yerel bir uzmana danışın."
+    ]
+   }
+  },
+  "Haunglongbing_(Citrus_greening)": {
+   "type": "bacteria",
+   "symptoms": {
+    "en": "Blotchy, uneven yellowing of the leaves. Fruit stays small, misshapen and bitter. It is spread by a small insect, the Asian citrus psyllid.",
+    "ar": "اصفرار غير منتظم ومبقّع في الأوراق، والثمار تبقى صغيرة ومشوهة ومرّة. تنقله حشرة صغيرة اسمها بسيلا الحمضيات الآسيوية.",
+    "tr": "Yapraklarda düzensiz, lekeli sararma. Meyveler küçük, şekilsiz ve acı kalır. Asya turunçgil psillidi adlı küçük bir böcek tarafından yayılır."
+   },
+   "tips": {
+    "en": [
+     "There is no cure: remove infected trees to protect the others.",
+     "Control the psyllid insect and use certified disease-free nursery trees.",
+     "In many countries this disease must be reported to the agricultural authorities."
+    ],
+    "ar": [
+     "لا يوجد علاج: أزل الأشجار المصابة لحماية باقي الأشجار.",
+     "كافح حشرة البسيلا واستخدم شتلات معتمدة خالية من المرض.",
+     "في كثير من الدول يجب إبلاغ الجهات الزراعية عن هذا المرض."
+    ],
+    "tr": [
+     "Tedavisi yoktur: diğer ağaçları korumak için enfekte ağaçları sökün.",
+     "Psillid böceğiyle mücadele edin ve sertifikalı, hastalıksız fidan kullanın.",
+     "Birçok ülkede bu hastalığın tarım yetkililerine bildirilmesi zorunludur."
+    ]
+   }
+  },
+  "Bacterial_spot": {
+   "type": "bacteria",
+   "symptoms": {
+    "en": "Small dark, water-soaked spots, often with a yellow halo. On peach, the spots can fall out and leave small holes.",
+    "ar": "بقع صغيرة داكنة تبدو مشبعة بالماء، غالباً بهالة صفراء. على الدراق قد تسقط البقع وتترك ثقوباً صغيرة.",
+    "tr": "Genellikle sarı haleli, küçük, koyu, su emmiş görünümlü lekeler. Şeftalide lekeler düşüp küçük delikler bırakabilir."
+   },
+   "tips": {
+    "en": [
+     "Use certified disease-free seeds and seedlings.",
+     "Avoid overhead watering and do not work with the plants while they are wet.",
+     "Copper-based sprays can help as prevention; ask a local expert. Rotate crops."
+    ],
+    "ar": [
+     "استخدم بذوراً وشتلات معتمدة خالية من المرض.",
+     "تجنّب الري فوق الأوراق، ولا تلمس النباتات وهي مبللة.",
+     "الرش بمركبات النحاس قد يفيد وقائياً، استشر مختصاً محلياً. وطبّق الدورة الزراعية."
+    ],
+    "tr": [
+     "Sertifikalı, hastalıksız tohum ve fide kullanın.",
+     "Yağmurlama sulamadan kaçının ve bitkiler ıslakken onlarla çalışmayın.",
+     "Bakırlı ilaçlar koruyucu olarak yardımcı olabilir; yerel bir uzmana danışın. Ürün münavebesi yapın."
+    ]
+   }
+  },
+  "Early_blight": {
+   "type": "fungus",
+   "symptoms": {
+    "en": "Brown spots with dark rings like a target, usually starting on the older lower leaves, often with yellowing around them.",
+    "ar": "بقع بنية فيها حلقات داكنة تشبه الهدف، تبدأ عادة على الأوراق السفلية الأقدم، وغالباً يصفرّ ما حولها.",
+    "tr": "Genellikle alttaki yaşlı yapraklarda başlayan, hedef tahtası gibi koyu halkalı kahverengi lekeler; çevresi çoğu zaman sararır."
+   },
+   "tips": {
+    "en": [
+     "Remove infected lower leaves early.",
+     "Mulch the soil and water at the base to keep leaves dry.",
+     "Rotate crops; ask a local expert about fungicides if it spreads."
+    ],
+    "ar": [
+     "أزل الأوراق السفلية المصابة مبكراً.",
+     "غطِّ التربة بالقش أو النشارة واسقِ عند القاعدة لتبقى الأوراق جافة.",
+     "طبّق الدورة الزراعية، واستشر مختصاً بشأن المبيدات إذا انتشر المرض."
+    ],
+    "tr": [
+     "Enfekte alt yaprakları erkenden uzaklaştırın.",
+     "Toprağı malçlayın ve yapraklar kuru kalsın diye dipten sulayın.",
+     "Ürün münavebesi yapın; hastalık yayılırsa fungisitler için yerel bir uzmana danışın."
+    ]
+   }
+  },
+  "Late_blight": {
+   "type": "oomycete",
+   "symptoms": {
+    "en": "Large, dark, water-soaked patches that spread very fast in cool, wet weather. A white growth can appear under the leaves.",
+    "ar": "بقع كبيرة داكنة مشبعة بالماء تنتشر بسرعة كبيرة في الطقس البارد والرطب، وقد يظهر نمو أبيض أسفل الأوراق.",
+    "tr": "Serin ve nemli havada çok hızlı yayılan büyük, koyu, su emmiş görünümlü lekeler. Yaprak altında beyaz bir küf oluşabilir."
+   },
+   "tips": {
+    "en": [
+     "Act quickly: remove and destroy infected plants, do not compost them.",
+     "Keep leaves dry and leave space between plants.",
+     "Use resistant varieties; preventive sprays help in cool, wet periods."
+    ],
+    "ar": [
+     "تصرّف بسرعة: اقلع النباتات المصابة وأتلفها، ولا تضعها في السماد.",
+     "حافظ على جفاف الأوراق واترك مسافة بين النباتات.",
+     "استخدم أصنافاً مقاومة، والرش الوقائي يفيد في الفترات الباردة والرطبة."
+    ],
+    "tr": [
+     "Hızlı davranın: enfekte bitkileri söküp imha edin, kompost yapmayın.",
+     "Yaprakları kuru tutun ve bitkiler arasında mesafe bırakın.",
+     "Dayanıklı çeşitler kullanın; serin ve nemli dönemlerde koruyucu ilaçlama yardımcı olur."
+    ]
+   }
+  },
+  "Leaf_scorch": {
+   "type": "fungus",
+   "symptoms": {
+    "en": "Many small dark purple spots. Badly affected leaves look burned and dry at the edges.",
+    "ar": "بقع صغيرة كثيرة بلون أرجواني داكن، والأوراق المصابة بشدة تبدو محروقة وجافة عند الحواف.",
+    "tr": "Çok sayıda küçük koyu mor leke. Ağır etkilenen yapraklar kenarlarından yanmış ve kurumuş görünür."
+   },
+   "tips": {
+    "en": [
+     "Remove old infected leaves.",
+     "Avoid overhead watering.",
+     "Plant resistant varieties and renew old strawberry beds."
+    ],
+    "ar": [
+     "أزل الأوراق القديمة المصابة.",
+     "تجنّب الري فوق الأوراق.",
+     "ازرع أصنافاً مقاومة وجدّد أحواض الفراولة القديمة."
+    ],
+    "tr": [
+     "Eski enfekte yaprakları uzaklaştırın.",
+     "Yağmurlama sulamadan kaçının.",
+     "Dayanıklı çeşitler dikin ve eski çilek yataklarını yenileyin."
+    ]
+   }
+  },
+  "Leaf_Mold": {
+   "type": "fungus",
+   "symptoms": {
+    "en": "Pale yellow spots on the upper side of the leaf and olive-green velvety mold underneath. Common in humid greenhouses.",
+    "ar": "بقع صفراء باهتة على السطح العلوي للورقة وعفن مخملي زيتوني من الأسفل، ويكثر في البيوت البلاستيكية الرطبة.",
+    "tr": "Yaprağın üst yüzünde soluk sarı lekeler, alt yüzünde zeytin yeşili kadifemsi küf. Nemli seralarda yaygındır."
+   },
+   "tips": {
+    "en": [
+     "Lower the humidity and ventilate well.",
+     "Leave space between plants and remove infected leaves.",
+     "Choose resistant varieties."
+    ],
+    "ar": [
+     "خفّف الرطوبة وهوِّ المكان جيداً.",
+     "اترك مسافة بين النباتات وأزل الأوراق المصابة.",
+     "اختر أصنافاً مقاومة."
+    ],
+    "tr": [
+     "Nemi düşürün ve iyi havalandırın.",
+     "Bitkiler arasında mesafe bırakın ve enfekte yaprakları uzaklaştırın.",
+     "Dayanıklı çeşitler seçin."
+    ]
+   }
+  },
+  "Septoria_leaf_spot": {
+   "type": "fungus",
+   "symptoms": {
+    "en": "Many small round spots with a dark border and a gray-white center, starting on the lower leaves.",
+    "ar": "بقع صغيرة مستديرة كثيرة بحافة داكنة ومركز رمادي أبيض، تبدأ على الأوراق السفلية.",
+    "tr": "Alt yapraklarda başlayan, koyu kenarlı ve gri-beyaz merkezli çok sayıda küçük yuvarlak leke."
+   },
+   "tips": {
+    "en": [
+     "Remove infected lower leaves.",
+     "Mulch the soil and avoid overhead watering.",
+     "Rotate crops and clear plant debris after the season."
+    ],
+    "ar": [
+     "أزل الأوراق السفلية المصابة.",
+     "غطِّ التربة وتجنّب الري فوق الأوراق.",
+     "طبّق الدورة الزراعية ونظّف بقايا النباتات بعد الموسم."
+    ],
+    "tr": [
+     "Enfekte alt yaprakları uzaklaştırın.",
+     "Toprağı malçlayın ve yağmurlama sulamadan kaçının.",
+     "Ürün münavebesi yapın ve sezon sonunda bitki artıklarını temizleyin."
+    ]
+   }
+  },
+  "Spider_mites Two-spotted_spider_mite": {
+   "type": "pest",
+   "symptoms": {
+    "en": "Tiny yellow or white dots on the leaves and fine webbing underneath. It gets worse in hot, dry weather.",
+    "ar": "نقاط صغيرة صفراء أو بيضاء على الأوراق وخيوط رفيعة تشبه نسيج العنكبوت من الأسفل، وتزداد في الطقس الحار والجاف.",
+    "tr": "Yapraklarda küçük sarı veya beyaz noktalar ve alt yüzeyde ince ağlar. Sıcak ve kuru havada artar."
+   },
+   "tips": {
+    "en": [
+     "Check the undersides of the leaves regularly.",
+     "Spray the leaves with water to knock the mites off.",
+     "Encourage natural enemies (predatory mites); use insecticidal soap or a miticide only if it is severe."
+    ],
+    "ar": [
+     "افحص الأوراق من الأسفل بانتظام.",
+     "رشّ الأوراق بالماء لإسقاط الحلم.",
+     "شجّع الأعداء الطبيعية (الحلم المفترس)، واستخدم الصابون الزراعي أو مبيد الحلم فقط عند الإصابة الشديدة."
+    ],
+    "tr": [
+     "Yaprakların alt yüzünü düzenli olarak kontrol edin.",
+     "Akarları düşürmek için yaprakları suyla yıkayın.",
+     "Doğal düşmanları (avcı akarlar) teşvik edin; yalnızca şiddetli durumda böcek sabunu veya akarisit kullanın."
+    ]
+   }
+  },
+  "Target_Spot": {
+   "type": "fungus",
+   "symptoms": {
+    "en": "Brown spots with a lighter center and rings, like a target. It can also affect the fruit.",
+    "ar": "بقع بنية بمركز أفتح وحلقات تشبه الهدف، وقد تصيب الثمار أيضاً.",
+    "tr": "Ortası daha açık renkli, hedef tahtası gibi halkalı kahverengi lekeler. Meyveleri de etkileyebilir."
+   },
+   "tips": {
+    "en": [
+     "Improve air flow between plants.",
+     "Remove infected leaves and plant debris.",
+     "Avoid keeping the leaves wet for long periods."
+    ],
+    "ar": [
+     "حسّن مرور الهواء بين النباتات.",
+     "أزل الأوراق المصابة وبقايا النباتات.",
+     "تجنّب بقاء الأوراق مبللة لفترات طويلة."
+    ],
+    "tr": [
+     "Bitkiler arasındaki hava akışını iyileştirin.",
+     "Enfekte yaprakları ve bitki artıklarını uzaklaştırın.",
+     "Yaprakların uzun süre ıslak kalmasını önleyin."
+    ]
+   }
+  },
+  "Tomato_Yellow_Leaf_Curl_Virus": {
+   "type": "virus",
+   "symptoms": {
+    "en": "Leaves curl upward and become small and yellow. Plants stay short and give few fruits. It is spread by whiteflies.",
+    "ar": "الأوراق تلتف للأعلى وتصغر وتصفرّ، والنبتة تبقى قصيرة وثمارها قليلة. تنقله الذبابة البيضاء.",
+    "tr": "Yapraklar yukarı doğru kıvrılır, küçülür ve sararır. Bitki bodur kalır ve az meyve verir. Beyaz sinekler tarafından yayılır."
+   },
+   "tips": {
+    "en": [
+     "There is no cure: remove infected plants early.",
+     "Control whiteflies with insect nets and yellow sticky traps.",
+     "Plant resistant varieties."
+    ],
+    "ar": [
+     "لا يوجد علاج: اقلع النباتات المصابة مبكراً.",
+     "كافح الذبابة البيضاء بالشِباك والمصائد الصفراء اللاصقة.",
+     "ازرع أصنافاً مقاومة."
+    ],
+    "tr": [
+     "Tedavisi yoktur: enfekte bitkileri erkenden sökün.",
+     "Beyaz sineklerle böcek tülleri ve sarı yapışkan tuzaklarla mücadele edin.",
+     "Dayanıklı çeşitler dikin."
+    ]
+   }
+  },
+  "Tomato_mosaic_virus": {
+   "type": "virus",
+   "symptoms": {
+    "en": "Light and dark green mosaic pattern on the leaves, which may be twisted or deformed. It spreads by touch, tools and seeds.",
+    "ar": "نمط فسيفسائي من الأخضر الفاتح والداكن على الأوراق، وقد تلتوي أو تتشوه. ينتقل باللمس والأدوات والبذور.",
+    "tr": "Yapraklarda açık ve koyu yeşil mozaik desen; yapraklar bükülebilir veya şekli bozulabilir. Dokunma, aletler ve tohumla yayılır."
+   },
+   "tips": {
+    "en": [
+     "There is no cure: remove infected plants.",
+     "Wash your hands and disinfect tools after handling plants.",
+     "Use certified seeds and resistant varieties."
+    ],
+    "ar": [
+     "لا يوجد علاج: اقلع النباتات المصابة.",
+     "اغسل يديك وعقّم الأدوات بعد لمس النباتات.",
+     "استخدم بذوراً معتمدة وأصنافاً مقاومة."
+    ],
+    "tr": [
+     "Tedavisi yoktur: enfekte bitkileri sökün.",
+     "Bitkilere dokunduktan sonra ellerinizi yıkayın ve aletleri dezenfekte edin.",
+     "Sertifikalı tohum ve dayanıklı çeşitler kullanın."
+    ]
+   }
+  }
+ }
+}
