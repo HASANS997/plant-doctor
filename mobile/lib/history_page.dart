@@ -73,8 +73,25 @@ class HistoryPage extends StatefulWidget {
   State<HistoryPage> createState() => _HistoryPageState();
 }
 
+/// فلتر السجل: النبتة ('' = الكل) والمرض ('' = الكل).
+List<Scan> filterScans(List<Scan> scans, {String plant = '', String disease = ''}) => [
+      for (final s in scans)
+        if ((plant.isEmpty || s.plantId == plant) && (disease.isEmpty || s.diseaseName == disease)) s,
+    ];
+
+/// كم فحص لكل قيمة (نبتة أو مرض)، الأكتر أول.
+List<MapEntry<String, int>> countBy(Iterable<Scan> scans, String Function(Scan) key) {
+  final m = <String, int>{};
+  for (final s in scans) {
+    m[key(s)] = (m[key(s)] ?? 0) + 1;
+  }
+  return m.entries.toList()..sort((a, b) => b.value != a.value ? b.value - a.value : a.key.compareTo(b.key));
+}
+
 class _HistoryPageState extends State<HistoryPage> {
   late final Map<String, PlantClass> _byId = {for (final c in widget.classes) c.id: c};
+  String _plant = ''; // فلتر النبتة ('' = الكل)
+  String _disease = ''; // فلتر المرض ('' = الكل)
 
   String t(String key) => tr(widget.lang, key);
 
@@ -130,13 +147,26 @@ class _HistoryPageState extends State<HistoryPage> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final scans = _data.scans.all();
+    final every = _data.scans.all();
+    // فلتر: النبتة (مع عدد فحوصاتها) والمرض عند هالنبتة. إذا النبتة/المرض ما عاد إلن فحوصات، منرجع للكل
+    final plantCounts = countBy(every, (s) => s.plantId);
+    if (!plantCounts.any((e) => e.key == _plant)) _plant = '';
+    final ofPlant = filterScans(every, plant: _plant);
+    final diseaseCounts = countBy(ofPlant, (s) => s.diseaseName);
+    if (!diseaseCounts.any((e) => e.key == _disease)) _disease = '';
+    final scans = filterScans(ofPlant, disease: _disease);
+    String plantLabel(String id) {
+      final p = _data.plants.get(id);
+      if (p == null) return '?';
+      final kind = widget.classes.where((c) => c.plantId == p.species).firstOrNull?.plantName(widget.lang) ?? p.species;
+      return p.name.toLowerCase().contains(kind.toLowerCase()) ? p.name : '${p.name} · $kind';
+    }
 
     return Scaffold(
       appBar: AppBar(
         title: Text(t('history')),
         actions: [
-          if (scans.isNotEmpty)
+          if (every.isNotEmpty)
             IconButton(
               icon: const Icon(Icons.delete_sweep_outlined),
               tooltip: t('clearHistory'),
@@ -144,7 +174,7 @@ class _HistoryPageState extends State<HistoryPage> {
             ),
         ],
       ),
-      body: scans.isEmpty
+      body: every.isEmpty
           ? Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -155,112 +185,160 @@ class _HistoryPageState extends State<HistoryPage> {
                 ],
               ),
             )
-          : GridView.builder(
-              padding: const EdgeInsets.all(12),
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 220,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 0.78,
-              ),
-              itemCount: scans.length,
-              itemBuilder: (context, i) {
-                final s = scans[i];
-                final preds = predictionsOf(s, _byId);
-                final best = preds.isEmpty ? null : preds.first;
-                final healthy = best?.cls.healthy ?? false;
-                final plant = _data.plants.get(s.plantId);
-                final badge = healthy ? Colors.green.shade600 : Colors.deepOrange.shade400;
-                return Card(
-                  key: ValueKey(s.id),
-                  margin: EdgeInsets.zero,
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onLongPress: () => _askDelete(s),
-                    onTap: preds.isEmpty
-                        ? null
-                        : () async {
-                            await Navigator.push(
-                              context,
-                              MaterialPageRoute<void>(
-                                builder: (_) => ScanDetailPage(
-                                  scan: s,
-                                  predictions: preds,
-                                  data: _data,
-                                  info: widget.info,
-                                  lang: widget.lang,
-                                  onRescan: widget.onRescan,
-                                ),
-                              ),
-                            );
-                            if (mounted) setState(() {});
-                          },
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              StoredImage(data: _data, path: s.imagePath, iconSize: 36),
-                              PositionedDirectional(
-                                top: 6,
-                                end: 6,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(color: badge, borderRadius: BorderRadius.circular(10)),
-                                  child: Text(percent(s.confidence),
-                                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
-                                ),
-                              ),
-                              if (s.photoCount > 1)
-                                PositionedDirectional(
-                                  top: 6,
-                                  start: 6,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(10)),
-                                    child: Text('📷 ${s.photoCount}', style: const TextStyle(color: Colors.white, fontSize: 12)),
-                                  ),
-                                ),
-                            ],
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _FilterBox(
+                          label: t('filterPlant'),
+                          icon: Icons.local_florist_outlined,
+                          value: _plant,
+                          options: [
+                            MapEntry('', '${t('filterAll')} (${every.length})'),
+                            for (final e in plantCounts) MapEntry(e.key, '${plantLabel(e.key)} (${e.value})'),
+                          ],
+                          onChanged: (v) => setState(() {
+                            _plant = v;
+                            _disease = '';
+                          }),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _FilterBox(
+                          label: t('filterDisease'),
+                          icon: Icons.coronavirus_outlined,
+                          value: _disease,
+                          options: [
+                            MapEntry('', '${t('filterAll')} (${ofPlant.length})'),
+                            for (final e in diseaseCounts)
+                              MapEntry(e.key,
+                                  '${isHealthyClass(e.key) ? '✅' : '⚠️'} ${_byId[e.key]?.label(widget.lang) ?? e.key} (${e.value})'),
+                          ],
+                          onChanged: (v) => setState(() => _disease = v),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: scans.isEmpty
+                      ? Center(child: Text(t('filterEmpty'), style: TextStyle(color: scheme.onSurfaceVariant)))
+                      : _grid(scans, scheme),
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget _grid(List<Scan> scans, ColorScheme scheme) => GridView.builder(
+        padding: const EdgeInsets.all(12),
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 220,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 0.78,
+        ),
+        itemCount: scans.length,
+        itemBuilder: (context, i) {
+          final s = scans[i];
+          final preds = predictionsOf(s, _byId);
+          final best = preds.isEmpty ? null : preds.first;
+          final healthy = best?.cls.healthy ?? false;
+          final plant = _data.plants.get(s.plantId);
+          final badge = healthy ? Colors.green.shade600 : Colors.deepOrange.shade400;
+          return Card(
+            key: ValueKey(s.id),
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onLongPress: () => _askDelete(s),
+              onTap: preds.isEmpty
+                  ? null
+                  : () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => ScanDetailPage(
+                            scan: s,
+                            predictions: preds,
+                            data: _data,
+                            info: widget.info,
+                            lang: widget.lang,
+                            onRescan: widget.onRescan,
                           ),
                         ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(healthy ? Icons.check_circle : Icons.warning_amber_rounded, size: 16, color: badge),
-                                  const SizedBox(width: 4),
-                                  Expanded(
-                                    child: Text(best?.cls.label(widget.lang) ?? s.diseaseName,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontWeight: FontWeight.w600)),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${plant != null ? '${plant.name} · ' : ''}${formatTime(s.scanDate)}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-                              ),
-                            ],
+                      );
+                      if (mounted) setState(() {});
+                    },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        StoredImage(data: _data, path: s.imagePath, iconSize: 36),
+                        PositionedDirectional(
+                          top: 6,
+                          end: 6,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(color: badge, borderRadius: BorderRadius.circular(10)),
+                            child: Text(percent(s.confidence),
+                                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
                           ),
+                        ),
+                        if (s.photoCount > 1)
+                          PositionedDirectional(
+                            top: 6,
+                            start: 6,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(10)),
+                              child:
+                                  Text('📷 ${s.photoCount}', style: const TextStyle(color: Colors.white, fontSize: 12)),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(healthy ? Icons.check_circle : Icons.warning_amber_rounded, size: 16, color: badge),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(best?.cls.label(widget.lang) ?? s.diseaseName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontWeight: FontWeight.w600)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${plant != null ? '${plant.name} · ' : ''}${formatTime(s.scanDate)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
                         ),
                       ],
                     ),
                   ),
-                );
-              },
+                ],
+              ),
             ),
-    );
-  }
+          );
+        },
+      );
 
   /// ضغطة طويلة على فحص بالشبكة: قائمة صغيرة فيها مسح (مع تراجع).
   Future<void> _askDelete(Scan s) async {
@@ -275,6 +353,43 @@ class _HistoryPageState extends State<HistoryPage> {
       ),
     );
     if (del == true && mounted) await _deleteWithUndo(s);
+  }
+}
+
+/// قائمة منسدلة صغيرة لفلتر السجل.
+class _FilterBox extends StatelessWidget {
+  const _FilterBox({
+    required this.label,
+    required this.icon,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
+
+  final String label;
+  final IconData icon;
+  final String value;
+  final List<MapEntry<String, String>> options;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return DropdownButtonFormField<String>(
+      key: ValueKey('$label|$value|${options.length}'),
+      initialValue: value,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, size: 20),
+        isDense: true,
+        border: const OutlineInputBorder(),
+      ),
+      items: [
+        for (final o in options)
+          DropdownMenuItem(value: o.key, child: Text(o.value, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      ],
+      onChanged: (v) => onChanged(v ?? ''),
+    );
   }
 }
 
@@ -375,7 +490,8 @@ class _ScanDetailPageState extends State<ScanDetailPage> {
                   label: Text(t('scanAgain')),
                   onPressed: () => _rescan(scan),
                 ),
-              if (plant != null) Chip(avatar: const Icon(Icons.local_florist_outlined, size: 18), label: Text(plant.name)),
+              if (plant != null)
+                Chip(avatar: const Icon(Icons.local_florist_outlined, size: 18), label: Text(plant.name)),
               Chip(label: Text(t(scanStatusKey[scan.status]!))),
               if (scan.thermalImagePath != null)
                 FilterChip(

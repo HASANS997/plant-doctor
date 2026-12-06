@@ -243,6 +243,35 @@ class NotifyTest(Base):
         self.assertFalse(self.n.enabled)
 
 
+class HistoryFilterTest(Base):
+    """فلتر السجل بالكمبيوتر: حسب النبتة (مع العدد) وحسب المرض عند هالنبتة."""
+
+    def test_filter_by_plant_and_disease_with_counts(self):
+        import app
+        t1 = add_plant(self.pd, "Tomato", name="Tomato 1")
+        t2 = add_plant(self.pd, "Tomato", name="Tomato 2")
+        add_scan(self.pd, t1, "Tomato___Early_blight")
+        add_scan(self.pd, t1, "Tomato___Early_blight")
+        add_scan(self.pd, t1, "Tomato___healthy")
+        add_scan(self.pd, t2, "Tomato___Late_blight")
+        tx = lambda lg, k: TEXTS(lg, k)  # noqa: E731
+        every = self.pd.scans.all()
+        plants, diseases, sel = app.filter_choices(self.pd, every, t1.plant_id, "en", tx)
+        labels = dict((v, l) for l, v in plants)
+        self.assertIn("(4)", labels[app.ALL])
+        self.assertIn("Tomato 1", labels[t1.plant_id])
+        self.assertIn("(3)", labels[t1.plant_id])
+        self.assertIn("(1)", labels[t2.plant_id])
+        self.assertEqual(sel, t1.plant_id)
+        # أمراض Tomato 1 بس: لفحة مبكرة مرتين (أول)، وسليمة مرة
+        self.assertEqual([v for _, v in diseases], [app.ALL, "Tomato___Early_blight", "Tomato___healthy"])
+        self.assertIn("(2)", diseases[1][0])
+        self.assertEqual(len(app.filter_scans(every, t1.plant_id, "Tomato___Early_blight")), 2)
+        self.assertEqual(len(app.filter_scans(every, app.ALL, "Tomato___Late_blight")), 1)
+        # نبتة انمسحت فحوصاتها: الفلتر بيرجع للكل
+        self.assertEqual(app.filter_choices(self.pd, every, "missing", "en", tx)[2], app.ALL)
+
+
 class ReportTest(Base):
     def make(self):
         p = add_plant(self.pd, "Tomato", "بندورة الحديقة", location="Garden", notes="south side")

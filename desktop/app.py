@@ -882,13 +882,53 @@ def image_or_placeholder(pd, rel):
     return path if path and os.path.exists(path) else placeholder_image(pd)
 
 
-def gallery_items(pd, lang):
-    """(مسار الصورة، الوصف) لكل فحص بالسجل، للـ Gallery."""
+def gallery_items(pd, lang, scans=None):
+    """(مسار الصورة، الوصف) لكل فحص بالسجل (أو [scans] بس)، للـ Gallery."""
     items = []
-    for s in pd.scans.all():
+    for s in (pd.scans.all() if scans is None else scans):
         when = f"{s.confidence:.0%} · {format_time(s.scan_date)}"
         items.append((image_or_placeholder(pd, s.image_path), f"{class_label(s.disease_name, lang)}\n{ltr(when)}"))
     return items
+
+
+ALL, NO_PLANT = "__all__", "__none__"
+
+
+def filter_scans(scans, plant=ALL, disease=ALL):
+    """فلتر السجل: حسب النبتة (NO_PLANT = فحوصات بدون نبتة) وحسب المرض (disease_name)."""
+    out = []
+    for s in scans:
+        if plant not in (None, ALL) and (s.plant_id or NO_PLANT) != plant:
+            continue
+        if disease not in (None, ALL) and s.disease_name != disease:
+            continue
+        out.append(s)
+    return out
+
+
+def filter_choices(pd, scans, plant, lang, tx):
+    """خيارات الفلترين مع العدد: كل نبتة (اسمها ونوعها) قديش إلها فحوصات، وكل مرض قديش تكرّر عندها."""
+    counts = {}
+    for s in scans:
+        counts[s.plant_id or NO_PLANT] = counts.get(s.plant_id or NO_PLANT, 0) + 1
+    plants = [(f"{tx(lang, 'filterAll')} ({len(scans)})", ALL)]
+    for p in pd.plants.all():
+        if p.plant_id in counts:
+            kind = plant_label(p.species, lang)
+            name = p.name if kind.lower() in p.name.lower() else f"{p.name} · {kind}"
+            plants.append((f"🪴 {name} ({counts[p.plant_id]})", p.plant_id))
+    if NO_PLANT in counts:
+        plants.append((f"{tx(lang, 'filterNoPlant')} ({counts[NO_PLANT]})", NO_PLANT))
+    if plant not in {v for _, v in plants}:
+        plant = ALL
+    of_plant = filter_scans(scans, plant)
+    dis = {}
+    for s in of_plant:
+        dis[s.disease_name] = dis.get(s.disease_name, 0) + 1
+    diseases = [(f"{tx(lang, 'filterAll')} ({len(of_plant)})", ALL)] + [
+        (f"{'✅' if d.endswith('___healthy') else '⚠️'} {class_label(d, lang)} ({n})", d)
+        for d, n in sorted(dis.items(), key=lambda kv: (-kv[1], kv[0]))]
+    return plants, diseases, plant
 
 
 def record_md(scan, lang, info=None, plant_name=None, texts=None):
@@ -1150,6 +1190,13 @@ def build_demo(analyze, pd, info=None, start="en", device="", gradcam=None, text
                 with gr.Row():
                     with gr.Column(scale=3):
                         hist_note = gr.Markdown(wrap_dir(UI[start]["history_hint" if has else "history_empty"], start))
+                        # فلتر السجل: حسب النبتة (مع عدد فحوصات كل وحدة)، وحسب المرض عند هالنبتة
+                        plant_ch, disease_ch, _ = filter_choices(pd, pd.scans.all(), ALL, start, tx)
+                        with gr.Row(visible=has) as filter_row:
+                            f_plant = gr.Dropdown(choices=plant_ch, value=ALL, label=tx(start, "filterPlant"),
+                                                  interactive=True, filterable=False)
+                            f_disease = gr.Dropdown(choices=disease_ch, value=ALL, label=tx(start, "filterDisease"),
+                                                    interactive=True, filterable=False)
                         # Gradio 6: بدون fit_columns فحص واحد بياخد عرض السجل كله
                         fit = {"fit_columns": False} if "fit_columns" in inspect.signature(gr.Gallery.__init__).parameters else {}
                         gallery = gr.Gallery(value=gallery_items(pd, start), label=UI[start]["history"],
@@ -1168,6 +1215,8 @@ def build_demo(analyze, pd, info=None, start="en", device="", gradcam=None, text
                             treat_btn = gr.Button(tx(start, "startTreatment"), size="sm", visible=False)
                             progress_btn = gr.Button(tx(start, "addToProgress"), size="sm", visible=False)
                         action_note = gr.Markdown("")
+                        # نفس الصورة من جديد: بتنحط فوق بمكان الصورة، والنتيجة الكاملة بتطلع (زوم، حراري، صور تأكيد)
+                        reanalyze_btn = gr.Button(tx(start, "reanalyzeHere"), size="sm", visible=False)
                         del_btn = gr.Button(UI[start]["delete_one"], size="sm", variant="stop", visible=False)
                 # "تراجع" لـ 5 ثواني بعد مسح فحص (متل الموبايل): الفحص بيضل بالداتابيز لحد ما يخلص الوقت
                 with gr.Row():
@@ -1186,25 +1235,39 @@ def build_demo(analyze, pd, info=None, start="en", device="", gradcam=None, text
                                      species=list(PLANTS))
 
         # ---------------- السجل
+        # الفلتر المختار (تطبيق محلي لمستخدم واحد، فمنحفظه هون)
+        hist_filter = {"plant": ALL, "disease": ALL}
+
+        def shown_scans():
+            return filter_scans(pd.scans.all(), hist_filter["plant"], hist_filter["disease"])
+
         def hist_refresh(lg):
             t = UI[lg]
-            items = gallery_items(pd, lg)
-            any_ = bool(items)
-            return (gr.update(value=items, visible=any_, label=t["history"]),
-                    wrap_dir(t["history_hint" if any_ else "history_empty"], lg),
+            every = pd.scans.all()
+            plants, diseases, hist_filter["plant"] = filter_choices(pd, every, hist_filter["plant"], lg, tx)
+            if hist_filter["disease"] not in {v for _, v in diseases}:
+                hist_filter["disease"] = ALL
+            scans = filter_scans(every, hist_filter["plant"], hist_filter["disease"])
+            any_ = bool(every)
+            note = t["history_hint"] if scans else (tx(lg, "filterEmpty") if any_ else t["history_empty"])
+            return (gr.update(value=gallery_items(pd, lg, scans), visible=bool(scans), label=t["history"]),
+                    wrap_dir(note, lg),
                     gr.update(value=t["clear"], visible=any_),
                     gr.update(value=t["clear_confirm"], visible=False),
                     gr.update(value=t["cancel"], visible=False),
-                    hero(lg))  # الراس فيه عدد الفحوصات وصحة الحديقة
+                    hero(lg),  # الراس فيه عدد الفحوصات وصحة الحديقة
+                    gr.update(visible=any_),
+                    gr.update(choices=plants, value=hist_filter["plant"], label=tx(lg, "filterPlant")),
+                    gr.update(choices=diseases, value=hist_filter["disease"], label=tx(lg, "filterDisease")))
 
-        hist_outputs = [gallery, hist_note, clear_btn, confirm_btn, cancel_btn, header]
+        hist_outputs = [gallery, hist_note, clear_btn, confirm_btn, cancel_btn, header, filter_row, f_plant, f_disease]
         no_hist_change = tuple(gr.update() for _ in hist_outputs)
 
         def detail_view(rid, lg, note=""):
             scan = pd.scans.get(rid) if rid else None
             if scan is None or scan.deleted_at is not None:
                 hide = gr.update(visible=False)
-                return ("", hide, hide, hide, "", gr.update(value=UI[lg]["delete_one"], visible=False), None)
+                return ("", hide, hide, hide, "", gr.update(value=UI[lg]["delete_one"], visible=False), None, hide)
             plant = pd.plants.get(scan.plant_id)
             # كل النباتات (نفس نوع الموديل أول): إذا الموديل غلط بالنوع، بتقدر تنقل الفحص للنبتة الصح،
             # والنتيجة بتتعدّل لحالها حسب نوعها (plant_data.fit_to_species)
@@ -1223,9 +1286,11 @@ def build_demo(analyze, pd, info=None, start="en", device="", gradcam=None, text
                     gr.update(value=tx(lg, "startTreatment"), visible=can_treat),
                     gr.update(value=tx(lg, "addToProgress"), visible=True),
                     note,
-                    gr.update(value=UI[lg]["delete_one"], visible=True), rid)
+                    gr.update(value=UI[lg]["delete_one"], visible=True), rid,
+                    gr.update(value=tx(lg, "reanalyzeHere"),
+                              visible=bool(scan.image_path) and os.path.exists(pd.images.file(scan.image_path))))
 
-        detail_outputs = [detail, scan_plant, treat_btn, progress_btn, action_note, del_btn, selected]
+        detail_outputs = [detail, scan_plant, treat_btn, progress_btn, action_note, del_btn, selected, reanalyze_btn]
 
         def show_latest(lg):
             """بعد فحص جديد: تفاصيله بتنفتح جنب السجل (مع النبتة وخطة العلاج)."""
@@ -1234,7 +1299,7 @@ def build_demo(analyze, pd, info=None, start="en", device="", gradcam=None, text
 
         def on_select(lg, evt: gr.SelectData):
             i = evt.index[0] if isinstance(evt.index, (list, tuple)) else evt.index
-            scans = pd.scans.all()
+            scans = shown_scans()  # نفس ترتيب السجل المفلتر
             scan = scans[i] if isinstance(i, int) and 0 <= i < len(scans) else None
             return detail_view(scan.scan_id if scan else None, lg)
 
@@ -1461,6 +1526,27 @@ def build_demo(analyze, pd, info=None, start="en", device="", gradcam=None, text
         show_box.input(run, inputs=state_inputs, outputs=outputs)
         # فحص تاني: منفضّي الصورة (image.change بينضّف النتيجة) ومنستنّى صورة جديدة
         rescan_btn.click(lambda: None, outputs=[image])
+
+        def on_filter_plant(value, lg):
+            hist_filter["plant"], hist_filter["disease"] = value or ALL, ALL
+            return hist_refresh(lg)
+
+        def on_filter_disease(value, lg):
+            hist_filter["disease"] = value or ALL
+            return hist_refresh(lg)
+
+        f_plant.input(on_filter_plant, inputs=[f_plant, lang], outputs=hist_outputs)
+        f_disease.input(on_filter_disease, inputs=[f_disease, lang], outputs=hist_outputs)
+
+        def on_reanalyze(rid):
+            """صورة الفحص المحفوظ بتنحط بمكان الصورة فوق (image.change بيحلّلها وبيحفظ فحص جديد)."""
+            scan = pd.scans.get(rid) if rid else None
+            path = pd.images.file(scan.image_path) if scan and scan.image_path else None
+            img = cv2.imread(path) if path and os.path.exists(path) else None
+            return gr.update() if img is None else cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+
+        reanalyze_btn.click(on_reanalyze, inputs=[selected], outputs=[image]).then(
+            None, js="() => window.scrollTo({top: 0, behavior: 'smooth'})")
 
         def on_bell(lg):
             gr.Info(notifier.toggle(lg))

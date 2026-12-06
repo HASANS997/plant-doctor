@@ -17,6 +17,7 @@ import shutil
 KEYS = [
     "scanAgain", "rescanRecommended", "lowConfidenceRescan",
     "notifEnabled", "notifDisabled", "notifTitle", "notifTitleOne",
+    "reanalyzeHere", "filterPlant", "filterDisease", "filterAll", "filterNoPlant", "filterEmpty",
     "appTitle", "subtitle", "greetMorning", "greetAfternoon", "greetEvening", "gardenHealth", "gardenSummary",
     "gardenSummaryEmpty", "seasonalTip", "diagnosis", "diseaseRisk", "riskLow", "riskMedium", "riskHigh",
     "breakdown", "treatment", "natural", "chemical", "chemicalNote", "confidence", "scansCount",
