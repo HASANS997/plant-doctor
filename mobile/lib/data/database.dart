@@ -68,7 +68,7 @@ class PlantDoctorDb {
       db = _openRetrying(path, migrations, busyTimeout);
     } on SqliteException catch (e) {
       if (!isCorruption(e)) rethrow;
-      final stamp = DateTime.now().millisecondsSinceEpoch;
+      final stamp = clockNow().millisecondsSinceEpoch;
       for (final suffix in ['', '-wal', '-shm']) {
         final f = File('$path$suffix');
         if (f.existsSync()) f.renameSync('$path.corrupt-$stamp$suffix');
@@ -275,7 +275,7 @@ class PlantRepository implements Repository<Plant> {
 
   @override
   Plant update(Plant p) {
-    p.updatedAt = DateTime.now();
+    p.updatedAt = clockNow();
     if (!_pd.updateRow('plants', p.toRow())) throw StateError('No plant ${p.id}');
     return p;
   }
@@ -309,7 +309,7 @@ class PlantRepository implements Repository<Plant> {
 
   /// النبتة اللي بينحفظ فيها فحص جديد من هالنوع: آخر وحدة من نفس النوع، أو وحدة جديدة باسم [name].
   Plant forSpecies(String species, {required String name}) =>
-      latestOfSpecies(species) ?? insert(Plant(id: newId(), name: name, species: species, dateAdded: DateTime.now()));
+      latestOfSpecies(species) ?? insert(Plant(id: newId(), name: name, species: species, dateAdded: clockNow()));
 
   /// صورة النبتة: الصورة اللي اخترتها، أو صورة آخر فحص.
   String? displayImage(Plant p) {
@@ -369,9 +369,16 @@ class ScanRepository implements Repository<Scan> {
     }
   }
 
+  /// النتيجة حسب نوع النبتة اللي انحفظ فيها الفحص (applyPlantSpecies).
+  void _fit(Scan s) {
+    final plant = _pd.plants.get(s.plantId);
+    if (plant != null) applyPlantSpecies(s, plant.species);
+  }
+
   @override
   Scan insert(Scan s) {
     _pd.transaction(() {
+      _fit(s);
       _pd.insertRow('scans', s.toRow());
       _writePredictions(s);
     });
@@ -392,8 +399,9 @@ class ScanRepository implements Repository<Scan> {
 
   @override
   Scan update(Scan s) {
-    s.updatedAt = DateTime.now();
+    s.updatedAt = clockNow();
     _pd.transaction(() {
+      _fit(s);
       if (!_pd.updateRow('scans', s.toRow())) throw StateError('No scan ${s.id}');
       _writePredictions(s);
     });
@@ -402,7 +410,7 @@ class ScanRepository implements Repository<Scan> {
 
   /// بدّل فحص بنتيجة أحدث لنفس الصورة (لما تنضاف صور إضافية): نفس الرقم، صورة جديدة.
   Scan replace(Scan old, Scan Function(String imagePath) build, Uint8List jpeg) {
-    final rel = _pd.images.save(jpeg, '${old.id}-${DateTime.now().millisecondsSinceEpoch}.jpg');
+    final rel = _pd.images.save(jpeg, '${old.id}-${clockNow().millisecondsSinceEpoch}.jpg');
     final s = build(rel);
     _pd.transaction(() {
       update(s);
@@ -424,7 +432,7 @@ class ScanRepository implements Repository<Scan> {
 
   /// مسح مع "تراجع": الفحص بيختفي من السجل فوراً، بس الصف والصور بيضلّوا لحد [purge].
   void markDeleted(String id, {DateTime? at}) =>
-      _pd.db.execute('UPDATE scans SET deleted_at = ? WHERE scan_id = ? AND deleted_at IS NULL', [ts(at ?? DateTime.now()), id]);
+      _pd.db.execute('UPDATE scans SET deleted_at = ? WHERE scan_id = ? AND deleted_at IS NULL', [ts(at ?? clockNow()), id]);
 
   /// "تراجع": نفس الرقم، الصورة، المعلومات ومكانه بالسجل (الترتيب حسب وقت الفحص).
   bool restore(String id) {
@@ -440,7 +448,7 @@ class ScanRepository implements Repository<Scan> {
 
   /// بيمسح كل الفحوصات اللي خلص وقت "تراجع" تبعها (افتراضياً كلها). بيرجّع كم واحد.
   int purgeExpired({Duration? olderThan, DateTime? now}) {
-    final cutoff = ts((now ?? DateTime.now()).subtract(olderThan ?? Duration.zero));
+    final cutoff = ts((now ?? clockNow()).subtract(olderThan ?? Duration.zero));
     final ids = [
       for (final r in _pd.db.select('SELECT scan_id FROM scans WHERE deleted_at IS NOT NULL AND deleted_at <= ?', [cutoff]))
         r['scan_id'] as String,
@@ -505,7 +513,7 @@ class TreatmentRepository implements Repository<Treatment> {
 
   @override
   Treatment update(Treatment t) {
-    t.updatedAt = DateTime.now();
+    t.updatedAt = clockNow();
     if (!_pd.updateRow('treatments', t.toRow())) throw StateError('No treatment ${t.id}');
     return t;
   }
@@ -531,7 +539,7 @@ class TreatmentRepository implements Repository<Treatment> {
   }
 
   TreatmentTask updateTask(TreatmentTask task) {
-    task.updatedAt = DateTime.now();
+    task.updatedAt = clockNow();
     _pd.transaction(() {
       if (!_pd.updateRow('treatment_tasks', task.toRow())) throw StateError('No task ${task.id}');
       _refreshStatus(task.treatmentId);
@@ -547,7 +555,7 @@ class TreatmentRepository implements Repository<Treatment> {
   TreatmentTask setTaskDone(TreatmentTask task, bool done) {
     task
       ..isCompleted = done
-      ..completedAt = done ? DateTime.now() : null;
+      ..completedAt = done ? clockNow() : null;
     return updateTask(task);
   }
 
@@ -561,7 +569,7 @@ class TreatmentRepository implements Repository<Treatment> {
     required String rescanTitle,
     int rescanDays = 7,
   }) {
-    final now = DateTime.now();
+    final now = clockNow();
     final t = Treatment(id: newId(), plantId: scan.plantId, scanId: scan.id, name: name, description: description, startDate: now);
     final due = dateOnly(now).add(Duration(days: rescanDays));
     _pd.transaction(() {
@@ -588,7 +596,7 @@ class TreatmentRepository implements Repository<Treatment> {
   /// بيغيّر الحالة يدوياً (مثلاً إلغاء)، وبيحدّث حالة الفحص المرتبط.
   Treatment setStatus(Treatment t, TreatmentStatus status) {
     t.status = status;
-    if (status == TreatmentStatus.completed) t.endDate ??= DateTime.now();
+    if (status == TreatmentStatus.completed) t.endDate ??= clockNow();
     _pd.transaction(() {
       update(t);
       if (t.scanId != null) _syncScanStatus(t.scanId!);
@@ -609,7 +617,7 @@ class TreatmentRepository implements Repository<Treatment> {
     if (status == t.status) return;
     t
       ..status = status
-      ..endDate = status == TreatmentStatus.completed ? (t.endDate ?? DateTime.now()) : t.endDate;
+      ..endDate = status == TreatmentStatus.completed ? (t.endDate ?? clockNow()) : t.endDate;
     update(t);
     if (t.scanId != null) _syncScanStatus(t.scanId!);
   }
@@ -658,7 +666,7 @@ class ProgressRepository implements Repository<PlantProgress> {
 
   @override
   PlantProgress update(PlantProgress p) {
-    p.updatedAt = DateTime.now();
+    p.updatedAt = clockNow();
     if (!_pd.updateRow('plant_progress', p.toRow())) throw StateError('No progress ${p.id}');
     return p;
   }
@@ -687,7 +695,7 @@ class ProgressRepository implements Repository<PlantProgress> {
     final rel = _pd.images.save(jpeg, '$id.jpg');
     try {
       return insert(PlantProgress(
-          id: id, plantId: plantId, imagePath: rel, recordDate: DateTime.now(), healthScore: healthScore, notes: notes));
+          id: id, plantId: plantId, imagePath: rel, recordDate: clockNow(), healthScore: healthScore, notes: notes));
     } catch (_) {
       _pd.images.deleteUnreferenced([rel]);
       rethrow;
@@ -733,7 +741,7 @@ class ReminderRepository implements Repository<Reminder> {
 
   @override
   Reminder update(Reminder r) {
-    r.updatedAt = DateTime.now();
+    r.updatedAt = clockNow();
     if (!_pd.updateRow('reminders', r.toRow())) throw StateError('No reminder ${r.id}');
     return r;
   }
@@ -743,7 +751,7 @@ class ReminderRepository implements Repository<Reminder> {
 
   /// خلص: إذا بيتكرر، الموعد الجاي بعد كم يوم من اليوم؛ إذا لأ، بيتوقف.
   Reminder markDone(Reminder r, {DateTime? now}) {
-    final t = now ?? DateTime.now();
+    final t = now ?? clockNow();
     final every = r.everyDays;
     r.lastTriggeredAt = t;
     if (every != null) {

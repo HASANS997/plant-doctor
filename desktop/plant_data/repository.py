@@ -10,7 +10,8 @@ import time
 from contextlib import contextmanager
 from datetime import timedelta
 
-from .entities import (Plant, PlantProgress, Reminder, Scan, Treatment, TreatmentTask, date_only, now, ts)
+from .entities import (Plant, PlantProgress, Reminder, Scan, Treatment, TreatmentTask, apply_plant_species, date_only,
+                       now, ts)
 from .schema import SchemaSpec, check_row, load_migrations, migrate
 
 FILE_NAME = "plant_doctor.db"
@@ -351,8 +352,15 @@ class ScanRepository(Repository):
         for row in s.prediction_rows():
             self.pd.insert_row("scan_predictions", row)
 
+    def _fit(self, s):
+        """النتيجة حسب نوع النبتة اللي انحفظ فيها الفحص (entities.apply_plant_species)."""
+        plant = self.pd.plants.get(s.plant_id)
+        if plant is not None:
+            apply_plant_species(s, plant.species)
+
     def insert(self, s):
         with self.pd.transaction():
+            self._fit(s)
             self.pd.insert_row("scans", s.to_row())
             self._write_predictions(s)
         return s
@@ -371,6 +379,7 @@ class ScanRepository(Repository):
     def update(self, s):
         s.updated_at = now()
         with self.pd.transaction():
+            self._fit(s)
             if not self.pd.update_row("scans", s.to_row()):
                 raise LookupError(f"No scan {s.scan_id}")
             self._write_predictions(s)

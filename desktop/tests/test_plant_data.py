@@ -323,6 +323,59 @@ class TreatmentFlowTest(Base):
         self.assertIsNone(self.pd.reminders.get(r.reminder_id).treatment_id)
 
 
+class PlantSpeciesTest(Base):
+    """النتيجة بتتبع نوع النبتة اللي انحفظ فيها الفحص (fit_to_species، نفس الموبايل)."""
+    PEACH_ON_TOMATO = [("Peach___Bacterial_spot", 0.36), ("Tomato___Septoria_leaf_spot", 0.24),
+                       ("Apple___Cedar_apple_rust", 0.20)]
+
+    def scan_on(self, plant, preds, leaf=True):
+        return self.pd.scans.create(lambda sid, rel: Scan(scan_id=sid, plant_id=plant.plant_id, image_path=rel,
+                                                          predictions=preds, looks_like_leaf=leaf), JPEG)
+
+    def test_best_guess_of_the_plant_type_wins(self):
+        tomato = add_plant(self.pd, "Tomato")
+        s = self.pd.scans.get(self.scan_on(tomato, self.PEACH_ON_TOMATO).scan_id)
+        self.assertEqual(s.disease_name, "Tomato___Septoria_leaf_spot")
+        self.assertEqual(s.status, "active")
+        self.assertTrue(s.adjusted)
+        self.assertEqual(s.model_top, ("Peach___Bacterial_spot", 0.36))
+        self.assertEqual(len(s.predictions), 3)  # ما في شي انحذف
+
+    def test_no_guess_of_the_plant_type_is_uncertain(self):
+        grape = add_plant(self.pd, "Grape")
+        s = self.pd.scans.get(self.scan_on(grape, self.PEACH_ON_TOMATO).scan_id)
+        self.assertEqual(s.disease_name, "Peach___Bacterial_spot")  # ترتيب الموديل بيضل
+        self.assertEqual(s.status, "uncertain")
+
+    def test_moving_a_scan_refits_both_ways(self):
+        peach, tomato = add_plant(self.pd, "Peach"), add_plant(self.pd, "Tomato")
+        s = self.scan_on(peach, self.PEACH_ON_TOMATO)
+        self.assertFalse(self.pd.scans.get(s.scan_id).adjusted)
+        s.plant_id = tomato.plant_id
+        self.pd.scans.update(s)
+        self.assertEqual(self.pd.scans.get(s.scan_id).disease_name, "Tomato___Septoria_leaf_spot")
+        s.plant_id = peach.plant_id
+        self.pd.scans.update(s)
+        back = self.pd.scans.get(s.scan_id)
+        self.assertEqual((back.disease_name, back.adjusted), ("Peach___Bacterial_spot", False))
+
+    def test_treating_and_not_a_leaf_keep_their_status(self):
+        tomato, grape = add_plant(self.pd, "Tomato"), add_plant(self.pd, "Grape")
+        s = add_scan(self.pd, tomato, "Tomato___Late_blight")
+        self.pd.treatments.start_from_scan(s, "Treat", ["Spray"], "Scan again")
+        s = self.pd.scans.get(s.scan_id)
+        s.plant_id = grape.plant_id
+        self.pd.scans.update(s)
+        self.assertEqual(self.pd.scans.get(s.scan_id).status, "treating")
+        leafless = self.pd.scans.get(self.scan_on(tomato, self.PEACH_ON_TOMATO, leaf=False).scan_id)
+        self.assertEqual(leafless.status, "uncertain")
+
+    def test_healthy_guess_of_the_plant_type(self):
+        apple = add_plant(self.pd, "Apple")
+        s = self.pd.scans.get(self.scan_on(apple, [("Peach___healthy", 0.5), ("Apple___healthy", 0.3)]).scan_id)
+        self.assertEqual((s.disease_name, s.status), ("Apple___healthy", "healthy"))
+
+
 class StatsTest(Base):
     def test_dashboard(self):
         tomato, apple, grape = (add_plant(self.pd, s) for s in ("Tomato", "Apple", "Grape"))

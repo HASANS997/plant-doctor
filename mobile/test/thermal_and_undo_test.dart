@@ -111,27 +111,30 @@ void main() {
       disease: {'en': 'Healthy', 'ar': 'سليمة'},
     );
 
-    Future<void> swipeFirst(WidgetTester tester) async {
+    Future<void> deleteFirst(WidgetTester tester) async {
       await tester.pumpWidget(MaterialApp(
         home: HistoryPage(data: pd, classes: const [tomato], info: null, lang: 'en'),
       ));
-      await tester.drag(find.byType(Dismissible).first, const Offset(-500, 0));
+      // السجل شبكة: ضغطة طويلة على أول فحص ← امسح
+      await tester.longPress(find.byType(Card).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
     }
 
     testWidgets('Undo puts the scan back in its place', (tester) async {
-      await swipeFirst(tester);
+      await deleteFirst(tester);
       expect(pd.scans.all().map((r) => r.id), [b.id]);
       expect(find.text('Undo'), findsOneWidget);
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
       expect(pd.scans.all().map((r) => r.id), [a.id, b.id]);
       expect(pd.images.file(a.imagePath).existsSync(), isTrue);
-      expect(find.byType(Dismissible), findsNWidgets(2));
+      expect(find.byType(Card), findsNWidgets(2));
     });
 
     testWidgets('without Undo the scan and photo are deleted after 5 seconds', (tester) async {
-      await swipeFirst(tester);
+      await deleteFirst(tester);
       expect(pd.scans.get(a.id), isNotNull); // لسا في وقت للتراجع
       expect(pd.images.file(a.imagePath).existsSync(), isTrue);
       await tester.pump(const Duration(seconds: 6));

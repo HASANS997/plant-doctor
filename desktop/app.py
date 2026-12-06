@@ -35,6 +35,7 @@
 import argparse
 import base64
 import hashlib
+import html
 import inspect
 import json
 import os
@@ -49,7 +50,9 @@ import sync_ui    # مؤشّر المزامنة السحابية ولوحة تس
 import garden_ui  # صفحة "حديقتي": النباتات، العلاج، التقدّم، التذكيرات
 import dashboard_ui  # لوحة الكمبيوتر: الأرقام، جدول العناية، الرسومات وتقارير PDF
 import ui_style   # شكل الموبايل: الثيم والبطاقات
+import notify     # إشعارات ويندوز لتذكيرات العناية (زر الجرس)
 from plant_data import PlantDoctorDb, Scan
+from plant_data.entities import fit_to_species, species_of
 from plant_data.cloud_sync import SyncService
 from plant_data.legacy import import_legacy
 
@@ -812,6 +815,19 @@ def plant_label(species, lang):
     return PLANTS[species][LANG_INDEX[lang]] if species in PLANTS else species.replace("_", " ").replace(",", "")
 
 
+def species_note(scan, plant, lang, texts):
+    """تنبيه إذا نتيجة الفحص انعدّلت حسب نوع النبتة، أو إذا ولا تخمين من نوعها (plant_data.fit_to_species)."""
+    if plant is None or texts is None or not scan.looks_like_leaf:
+        return ""
+    s = plant_label(plant.species, lang)
+    if not fit_to_species(scan.predictions, plant.species)[1]:
+        return f"⚠️ {texts(lang, 'speciesMismatch', s=s)}"
+    if scan.adjusted:  # فحوصات قديمة (قبل هالقاعدة) بتترتّب أول ما تنحفظ مرة تانية
+        m, p = scan.model_top
+        return f"ℹ️ {texts(lang, 'speciesAdjusted', m=class_label(m, lang), p=f'{p * 100:.1f}%', s=s)}"
+    return ""
+
+
 def jpeg_bytes(rgb):
     ok, buf = cv2.imencode(".jpg", cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 85])
     if not ok:
@@ -905,6 +921,53 @@ def record_md(scan, lang, info=None, plant_name=None, texts=None):
 HISTORY_CSS = (".caption-label { white-space: pre-line !important; text-overflow: clip !important; unicode-bidi: plaintext; }"
                " .pd-hidden { display: none !important; }")
 
+# التبويبات أيقونات بس (الفحص، اللوحة، حديقتي). الاسم بيطلع كتلميح لما توقف عليها بالماوس.
+TAB_ICONS = ("🔍", "📊", "🌱")
+# بالتطبيق في مجموعة تبويبات وحدة بس، فالستايل عام على أزرار التبويبات
+TABS_CSS = """
+button[role="tab"] { font-size: 22px !important; line-height: 1.1; min-width: 68px; padding: 8px 20px !important;
+  border-radius: 12px 12px 0 0 !important; transition: background .15s, transform .15s; }
+button[role="tab"]:hover { background: rgba(127,127,127,.12); transform: translateY(-1px); }
+button[role="tab"].selected { background: rgba(76,175,80,.16); }
+/* الأزرار الصغيرة بعرض كلامها بدل ما تتمدّد على كل السطر (زر "حلّل الورقة" الكبير بيضل عريض) */
+button.sm.primary, button.sm.secondary, button.sm.stop {
+  flex: 0 0 auto !important; width: auto !important; min-width: 120px !important; max-width: 100%;
+  padding: 7px 22px !important; align-self: flex-start; }
+/* الصفحة بالنص وبعرض محدود، بدل ما تكون لازقة عاليسار */
+.gradio-container { max-width: 1320px !important; margin-left: auto !important; margin-right: auto !important; }
+/* خانات الأرقام ما بتحتاج عرض كبير */
+.pd-narrow { flex-grow: 0 !important; min-width: 140px !important; max-width: 200px; }
+/* بسطر فيه خانات: الزر بمستوى الخانة مش بمستوى عنوانها */
+.row > button.sm.primary, .row > button.sm.secondary, .row > button.sm.stop { align-self: flex-end; margin-bottom: 4px; }
+"""
+
+
+def tab_names_html(lg, tx):
+    """أسماء التبويبات (بلغة الواجهة) بعنصر مخفي، منه بياخدها TABS_JS."""
+    names = [UI[lg]["tab_scan"].split(" ", 1)[-1], tx(lg, "dashboardTab"), tx(lg, "myGarden")]
+    return f'<span data-names="{html.escape("|".join(names))}"></span>'
+
+
+TABS_JS = """
+() => {
+  if (window.__pdTabs) return;
+  window.__pdTabs = true;
+  function apply() {
+    const box = document.querySelector("#pd_tabnames [data-names]");
+    if (!box) return;
+    const names = box.getAttribute("data-names").split("|");
+    const list = document.querySelector('[role="tablist"]');
+    if (!list) return;
+    list.querySelectorAll('button[role="tab"]').forEach((b, i) => {
+      if (names[i] && b.title !== names[i]) { b.title = names[i]; b.setAttribute("aria-label", names[i]); }
+    });
+  }
+  new MutationObserver(apply).observe(document.body,
+    { subtree: true, childList: true, attributes: true, attributeFilter: ["data-names"] });
+  apply();
+}
+"""
+
 # لصق صورة بـ Ctrl+V بأي مكان بالصفحة. زر اللصق تبع Gradio بيحتاج عنوان آمن (127.0.0.1 أو localhost)،
 # أما حدث اللصق (paste) فبيوصله محتوى الحافظة على أي عنوان. منصغّر الصورة (أكبر ضلع 2048) ومنبعتها
 # كنص (data URL) لصندوق مخفي، وبايثون بيحطها بخانة الصورة.
@@ -959,6 +1022,15 @@ PASTE_JS = """
 """
 
 
+def app_css():
+    return HISTORY_CSS + TABS_CSS + ui_style.CSS + sync_ui.CSS
+
+
+def app_js():
+    """Gradio بياخد دالة JS وحدة: منشغّل اللصق وتلميحات التبويبات سوا."""
+    return f"() => {{ ({PASTE_JS.strip()})(); ({TABS_JS.strip()})(); }}"
+
+
 def decode_pasted(value):
     """نص اللصق ("وقت|data:image/...;base64,...") → صورة RGB، أو None."""
     if not value or "," not in value:
@@ -986,7 +1058,7 @@ def disease_type(info, class_name):
     return info["diseases"].get(key, {}).get("type")
 
 
-def build_demo(analyze, pd, info=None, start="en", device="", gradcam=None, texts=None, sync=None):
+def build_demo(analyze, pd, info=None, start="en", device="", gradcam=None, texts=None, sync=None, notifier=None):
     import gradio as gr
 
     texts = texts or ui_style.PhoneTexts("")
@@ -1004,10 +1076,17 @@ def build_demo(analyze, pd, info=None, start="en", device="", gradcam=None, text
                 ui_style.treatment_html(texts, lg, disease_type(info, r["top"][0][0])))
 
     # Gradio 6 بياخد الـ CSS والثيم بـ launch()، والإصدارات الأقدم بـ Blocks()
-    blocks_kw = ({"css": HISTORY_CSS + ui_style.CSS + sync_ui.CSS, "js": PASTE_JS, "theme": ui_style.make_theme(gr)}
+    blocks_kw = ({"css": app_css(), "js": app_js(), "theme": ui_style.make_theme(gr)}
                  if gradio_major(gr) < 6 else {})
     def tx(lg, key, **fmt):
         return texts(lg, key, **fmt) if texts else key
+
+    def bell_variant():
+        return "primary" if notifier and notifier.enabled else "secondary"
+
+    def bell_label(lg):
+        on = bool(notifier and notifier.enabled)
+        return f"{'🔔' if on else '🔕'} {tx(lg, 'reminders')}"
 
     with gr.Blocks(title="Plant Doctor", **blocks_kw) as demo:
         with gr.Row(equal_height=False):
@@ -1018,9 +1097,17 @@ def build_demo(analyze, pd, info=None, start="en", device="", gradcam=None, text
                 # قائمة منسدلة لاختيار اللغة
                 lang = gr.Dropdown(choices=LANGS, value=start, label=UI[start]["lang"],
                                    interactive=True, filterable=False)
+                # زر الجرس: إشعارات ويندوز لتذكيرات العناية (notify.py)
+                bell = gr.Button(bell_label(start), size="sm", variant=bell_variant(),
+                                 visible=notifier is not None)
                 # المزامنة السحابية: الحالة، آخر مزامنة، التغييرات المستنية
                 sync_panel = sync_ui.SyncPanel(gr, sync, texts, start) if sync else None
-        with gr.Tab(UI[start]["tab_scan"]) as scan_tab:
+        # لوحة المزامنة فوق التبويبات (مسكّرة لحد ما تكبس عليها)
+        if sync_panel:
+            sync_panel.build_panel(start)
+        # أسماء التبويبات مخفية هون، والـ JS بيحطها كتلميح (title) على أيقونات التبويبات
+        tab_names = gr.HTML(tab_names_html(start, tx), elem_id="pd_tabnames", elem_classes=["pd-hidden"])
+        with gr.Tab(TAB_ICONS[0]) as scan_tab:
             with gr.Row():
                 with gr.Column():
                     image = gr.Image(type="numpy", image_mode="RGB", label=UI[start]["image"])
@@ -1047,6 +1134,9 @@ def build_demo(analyze, pd, info=None, start="en", device="", gradcam=None, text
                 with gr.Column():
                     # نفس ترتيب شاشة النتيجة بالموبايل: التشخيص، الخطر، الاحتمالات، العلاج، معلومات المرض
                     diag = gr.HTML("", elem_classes=["pd-html"])
+                    # فحص تاني: مُستحسن (بارز مع ملاحظة) إذا التأكيد أقل من 50%، وبغير هيك زر عادي اختياري
+                    rescan_note = gr.Markdown("", visible=False)
+                    rescan_btn = gr.Button(tx(start, "scanAgain"), size="sm", visible=False)
                     result = gr.Label(num_top_classes=3, label=UI[start]["pred"])
                     status = gr.Markdown(wrap_dir(UI[start]["empty"], start))
                     # بيبيّن بس لما الصورة ما بتشبه ورقة
@@ -1089,13 +1179,11 @@ def build_demo(analyze, pd, info=None, start="en", device="", gradcam=None, text
 
         # صفحة "حديقتي": النباتات، الإحصائيات، العلاج، التقدّم، التذكيرات
         # لوحة الكمبيوتر: الأرقام، جدول العناية، الإحصائيات والرسومات، تقارير PDF
-        with gr.Tab(f"📊 {tx(start, 'dashboardTab')}") as dash_tab:
+        with gr.Tab(TAB_ICONS[1]) as dash_tab:
             dash = dashboard_ui.build(gr, pd, texts, start, class_label, plant_label, info, disease_type)
-        with gr.Tab(tx(start, "myGarden")) as garden_tab:
+        with gr.Tab(TAB_ICONS[2]) as garden_tab:
             garden = garden_ui.build(gr, pd, texts, start, class_label, plant_label, info, disease_type,
                                      species=list(PLANTS))
-        if sync_panel:
-            sync_panel.build_panel(start)
 
         # ---------------- السجل
         def hist_refresh(lg):
@@ -1118,11 +1206,19 @@ def build_demo(analyze, pd, info=None, start="en", device="", gradcam=None, text
                 hide = gr.update(visible=False)
                 return ("", hide, hide, hide, "", gr.update(value=UI[lg]["delete_one"], visible=False), None)
             plant = pd.plants.get(scan.plant_id)
-            same = [p for p in pd.plants.all() if p.species == scan.species]
-            choices = [(p.name, p.plant_id) for p in same] + [(f"＋ {tx(lg, 'newPlant')}", "__new__")]
+            # كل النباتات (نفس نوع الموديل أول): إذا الموديل غلط بالنوع، بتقدر تنقل الفحص للنبتة الصح،
+            # والنتيجة بتتعدّل لحالها حسب نوعها (plant_data.fit_to_species)
+            top_species = species_of(scan.model_top[0])
+            ordered = sorted(pd.plants.all(), key=lambda p: p.species != top_species)
+            def choice_name(p):
+                kind = plant_label(p.species, lg)
+                return p.name if p.species == top_species or kind.lower() in p.name.lower() else f"{p.name} ({kind})"
+            choices = [(choice_name(p), p.plant_id) for p in ordered] + [(f"＋ {tx(lg, 'newPlant')}", "__new__")]
             sick = not scan.disease_name.endswith("___healthy") and scan.status != "uncertain"
             can_treat = sick and not any(t.is_active for t in pd.treatments.for_scan(scan.scan_id))
-            return (record_md(scan, lg, info, plant.name if plant else None, texts),
+            warn = species_note(scan, plant, lg, texts)
+            return (wrap_dir(warn, lg) + "\n\n" + record_md(scan, lg, info, plant.name if plant else None, texts)
+                    if warn else record_md(scan, lg, info, plant.name if plant else None, texts),
                     gr.update(choices=choices, value=scan.plant_id, visible=True, label=tx(lg, "changePlant")),
                     gr.update(value=tx(lg, "startTreatment"), visible=can_treat),
                     gr.update(value=tx(lg, "addToProgress"), visible=True),
@@ -1287,7 +1383,17 @@ def build_demo(analyze, pd, info=None, start="en", device="", gradcam=None, text
                     print(f"⚠️ ما قدرت احفظ الفحص بالسجل: {e}")
             cards = result_cards(r, lg)
             stat = r["notes"] if cards[0] else r["status"]  # التشخيص نفسه صار ببطاقة التشخيص
-            return (r["scores"], stat, r["info"], box) + cam_view(images, r, lg) + cards + hist
+            return (r["scores"], stat, r["info"], box) + cam_view(images, r, lg) + cards + hist + rescan_view(r, lg)
+
+        def rescan_view(r, lg):
+            """زر الفحص التاني: مُستحسن تحت 50% تأكيد، وبغير هيك عادي واختياري."""
+            if r["scores"] is None or not r["top"]:
+                return gr.update(visible=False), gr.update(visible=False)
+            low = r["top"][0][1] < 0.5
+            note = gr.update(value=wrap_dir(f"> 🔁 {tx(lg, 'lowConfidenceRescan')}", lg), visible=low)
+            btn = gr.update(value=f"🔁 {tx(lg, 'rescanRecommended' if low else 'scanAgain')}", visible=True,
+                            variant="primary" if low else "secondary")
+            return note, btn
 
         def on_new_image(img, lg, zoom):
             # صورة أساسية جديدة = نبتة جديدة، فمنفضّي الصور الإضافية والتحديد
@@ -1323,24 +1429,25 @@ def build_demo(analyze, pd, info=None, start="en", device="", gradcam=None, text
 
         def switch_language(img, extra_val, lg, show_anyway, rid, crop, corner, zoom):
             t = UI[lg]
-            scores, stat, inf, box, cam, note, dg, tr = run(img, extra_val, lg, show_anyway, crop, zoom, save=False)[:8]
+            ran = run(img, extra_val, lg, show_anyway, crop, zoom, save=False)
+            scores, stat, inf, box, cam, note, dg, tr = ran[:8]
             return ((gr.update(label=t["lang"]), gr.update(label=t["image"]),
                      gr.update(value=t["button"]), gr.update(value=scores, label=t["pred"]), stat, inf, box,
                      cam, note, dg, tr, gr.update(label=t["extras"]), wrap_dir(t["extras_hint"], lg), gr.update(label=t["extras"]),
                      gr.update(label=t["auto_zoom"]), gr.update(label=t["pick_title"]), pick_text(lg, corner, crop),
                      gr.update(value=t["pick_clear"]), gr.update(label=t["history"]),
-                     gr.update(label=t["tab_scan"]), gr.update(label=f"📊 {tx(lg, 'dashboardTab')}"),
-                     gr.update(label=tx(lg, "myGarden")))
-                    + hist_refresh(lg) + detail_view(rid, lg))
+                     gr.update(label=TAB_ICONS[0]), gr.update(label=TAB_ICONS[1]),
+                     gr.update(label=TAB_ICONS[2]), tab_names_html(lg, tx))
+                    + hist_refresh(lg) + detail_view(rid, lg) + tuple(ran[-2:]))
 
-        outputs = [result, status, info_box, show_box, cam_img, cam_note, diag, treat] + hist_outputs
+        outputs = [result, status, info_box, show_box, cam_img, cam_note, diag, treat] + hist_outputs + [rescan_note, rescan_btn]
         pick_outputs = [pick_img, pick_note, crop_state, corner_state]
         state_inputs = [image, extras, lang, show_box, crop_state, auto_zoom]
         lang.change(switch_language, inputs=[image, extras, lang, show_box, selected, crop_state, corner_state, auto_zoom],
                     outputs=[lang, image, button, result, status, info_box, show_box, cam_img, cam_note,
                              diag, treat, extras_acc, extras_note, extras, auto_zoom, pick_acc, pick_note, pick_clear, hist_acc,
-                             scan_tab, dash_tab, garden_tab]
-                    + hist_outputs + detail_outputs)
+                             scan_tab, dash_tab, garden_tab, tab_names]
+                    + hist_outputs + detail_outputs + [rescan_note, rescan_btn])
         garden.wire(lang, garden_tab, refresh_also=[(hist_refresh, hist_outputs)])
         dash.wire(lang, dash_tab, refresh_also=[(hist_refresh, hist_outputs)])
         if sync_panel:
@@ -1352,6 +1459,21 @@ def build_demo(analyze, pd, info=None, start="en", device="", gradcam=None, text
         extras.change(on_extras, inputs=state_inputs, outputs=outputs).then(show_latest, inputs=[lang], outputs=detail_outputs)
         button.click(run, inputs=state_inputs, outputs=outputs).then(show_latest, inputs=[lang], outputs=detail_outputs)
         show_box.input(run, inputs=state_inputs, outputs=outputs)
+        # فحص تاني: منفضّي الصورة (image.change بينضّف النتيجة) ومنستنّى صورة جديدة
+        rescan_btn.click(lambda: None, outputs=[image])
+
+        def on_bell(lg):
+            gr.Info(notifier.toggle(lg))
+            return gr.update(value=bell_label(lg), variant=bell_variant())
+
+        def on_lang_bell(lg):
+            if notifier:
+                notifier.lang = lg
+            return gr.update(value=bell_label(lg))
+
+        if notifier:
+            bell.click(on_bell, inputs=[lang], outputs=[bell])
+            lang.change(on_lang_bell, inputs=[lang], outputs=[bell])
         auto_zoom.input(run, inputs=state_inputs, outputs=outputs)
         pick_img.select(on_pick, inputs=[image, extras, lang, show_box, crop_state, corner_state, auto_zoom],
                         outputs=outputs + pick_outputs)
@@ -1377,8 +1499,8 @@ def launch_demo(demo, pd, host="127.0.0.1", port=7860, **kw):
     import gradio as gr
 
     if gradio_major(gr) >= 6:
-        kw["css"] = HISTORY_CSS + ui_style.CSS + sync_ui.CSS
-        kw["js"] = PASTE_JS
+        kw["css"] = app_css()
+        kw["js"] = app_js()
         kw["theme"] = ui_style.make_theme(gr)
     # allowed_paths: عشان المتصفح يقدر يعرض صور السجل
     return demo.launch(server_name=host, server_port=port, allowed_paths=[pd.dir], **kw)
@@ -1488,10 +1610,15 @@ def main():
 
     analyze = make_analyzer(model, class_names, img_size, info=info, device=device, predictor=predictor, leaf=leaf)
     texts = ui_style.PhoneTexts(args.texts)
-    demo = build_demo(analyze, pd, info=info, start=args.lang, device=device, gradcam=gradcam, texts=texts, sync=sync)
+    # إشعارات ويندوز لتذكيرات العناية (زر الجرس)
+    notifier = notify.Notifier(pd, texts, lang=args.lang)
+    notifier.start()
+    demo = build_demo(analyze, pd, info=info, start=args.lang, device=device, gradcam=gradcam, texts=texts, sync=sync,
+                      notifier=notifier)
     try:
         launch_demo(demo, pd, host=args.host, port=args.port)
     finally:
+        notifier.stop()
         sync.stop()
 
 

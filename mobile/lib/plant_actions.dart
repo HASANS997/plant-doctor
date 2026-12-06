@@ -139,7 +139,8 @@ Future<Plant?> editPlantSheet(BuildContext context, {required PlantDoctorDb data
   );
 }
 
-/// "غيّر النبتة": نباتات من نفس النوع، أو نبتة جديدة. بترجع النبتة اللي اختارها.
+/// "غيّر النبتة": كل النباتات (نفس نوع التشخيص أول)، أو نبتة جديدة. بترجع النبتة اللي اختارها.
+/// إذا الموديل غلط بالنوع، المستخدم بينقل الفحص للنبتة الصح والنتيجة بتتعدّل حسب نوعها (fitToSpecies).
 Future<Plant?> choosePlantSheet(
   BuildContext context, {
   required PlantDoctorDb data,
@@ -147,8 +148,10 @@ Future<Plant?> choosePlantSheet(
   required String currentId,
   required String newName,
   required String lang,
+  String Function(String species)? speciesName,
 }) {
-  final options = [for (final p in data.plants.all()) if (p.species == species) p];
+  final all = data.plants.all();
+  final options = [...all.where((p) => p.species == species), ...all.where((p) => p.species != species)];
   return showModalBottomSheet<Plant>(
     context: context,
     builder: (context) => SafeArea(
@@ -163,7 +166,11 @@ Future<Plant?> choosePlantSheet(
             ListTile(
               leading: Icon(p.id == currentId ? Icons.radio_button_checked : Icons.radio_button_off),
               title: Text(p.name),
-              subtitle: p.location == null ? null : Text(p.location!),
+              subtitle: () {
+                final kind = p.species == species ? null : (speciesName?.call(p.species) ?? p.species.replaceAll('_', ' '));
+                final parts = [if (kind != null) kind, if (p.location != null) p.location!];
+                return parts.isEmpty ? null : Text(parts.join(' · '));
+              }(),
               onTap: () => Navigator.pop(context, p),
             ),
           ListTile(
@@ -173,7 +180,7 @@ Future<Plant?> choosePlantSheet(
               final p = guardData(
                 context,
                 lang,
-                () => data.plants.insert(Plant(id: newId(), name: newName, species: species, dateAdded: DateTime.now())),
+                () => data.plants.insert(Plant(id: newId(), name: newName, species: species, dateAdded: clockNow())),
               );
               Navigator.pop(context, p);
             },

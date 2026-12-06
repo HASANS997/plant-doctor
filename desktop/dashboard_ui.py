@@ -22,7 +22,7 @@ class Dashboard:
         with gr.Row(equal_height=False):
             with gr.Column(scale=3):
                 self.agenda_title = gr.Markdown(f"### 🗓️ {t('careAgenda')}")
-                self.agenda = gr.HTML("", elem_classes=["pd-html"])
+                self.agenda = gr.HTML("", elem_classes=["pd-html", "pd-agenda-box"])
                 with gr.Row():
                     self.agenda_pick = gr.Dropdown(show_label=False, interactive=True, filterable=False, scale=3)
                     self.done_btn = gr.Button(t("markDone"), size="sm", scale=1)
@@ -55,10 +55,14 @@ class Dashboard:
         self.empty_stats = gr.Markdown("")
 
         self.report_title = gr.Markdown(f"### 📄 {t('reportsTitle')}")
-        with gr.Row(equal_height=True):
-            self.garden_pdf = gr.Button(f"📄 {t('reportGarden')}", variant="primary")
-            self.report_plant = gr.Dropdown(label=t("myGarden"), interactive=True, filterable=False)
-            self.plant_pdf = gr.Button(f"🌿 {t('reportPlant')}")
+        # تقرير الحديقة كلها لحاله، وتقرير نبتة: اختيار النبتة وزرها جنب بعض
+        with gr.Row(equal_height=False):
+            with gr.Column(scale=1):
+                self.garden_pdf = gr.Button(f"📄 {t('reportGarden')}", variant="primary", size="sm")
+            with gr.Column(scale=2):
+                with gr.Row():
+                    self.report_plant = gr.Dropdown(label=t("myGarden"), interactive=True, filterable=False, scale=2)
+                    self.plant_pdf = gr.Button(f"🌿 {t('reportPlant')}", size="sm")
         self.pdf = gr.File(label=t("reportReady"), visible=False, interactive=False)
         self.report_note = gr.Markdown("")
 

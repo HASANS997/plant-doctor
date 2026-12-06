@@ -16,6 +16,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import notify  # noqa: E402
 import reports  # noqa: E402
 import ui_style  # noqa: E402
 from plant_data import Plant, PlantDoctorDb, Reminder, Scan, every_days_rule, insights, now  # noqa: E402
@@ -193,6 +194,53 @@ class OverviewTest(Base):
         self.pd.progress.add_photo(p.plant_id, JPEG)  # بدون علامة: مش بالرسمة
         pts = insights.recovery_series(self.pd, p.plant_id)
         self.assertEqual([(x["source"], x["health"]) for x in pts], [("scan", 10.0), ("progress", 60.0)])
+
+
+class NotifyTest(Base):
+    """إشعارات التذكيرات: إشعار واحد باليوم بعد الساعة 9، للمهام اللي موعدها اليوم أو متأخرة (لأسبوع)."""
+
+    def setUp(self):
+        super().setUp()
+        self.shown = []
+        self.n = notify.Notifier(self.pd, TEXTS, lang="en", show=lambda t, b: self.shown.append((t, b)) or True)
+
+    def rem(self, days, plant=None, enabled=True):
+        return self.pd.reminders.insert(Reminder(title="x", reminder_type="watering", is_enabled=enabled,
+                                                 plant_id=plant.plant_id if plant else None,
+                                                 scheduled_at=date_only(now()) + timedelta(days=days)))
+
+    def test_off_by_default_and_nothing_without_bell(self):
+        self.rem(0)
+        self.assertFalse(self.n.enabled)
+        self.assertFalse(self.n.check(datetime.combine(date_only(now()), datetime.min.time()).replace(hour=10)))
+        self.assertEqual(self.shown, [])
+
+    def test_once_a_day_after_nine_with_plant_names(self):
+        p = add_plant(self.pd, "Tomato", name="Balcony tomato")
+        self.rem(0, p)
+        self.rem(-2)
+        self.rem(3)                 # بعدين
+        self.rem(-10)               # متأخر كتير
+        self.rem(0, enabled=False)  # موقّف
+        self.n.toggle("en", check_now=False)
+        self.shown.clear()          # إشعار التأكيد
+        today = datetime.combine(date_only(now()), datetime.min.time())
+        self.assertFalse(self.n.check(today.replace(hour=8)))
+        self.assertTrue(self.n.check(today.replace(hour=10)))
+        title, body = self.shown[-1]
+        self.assertIn("2", title)
+        self.assertIn("Balcony tomato", body)
+        self.assertIn("⚠️", body)
+        self.assertFalse(self.n.check(today.replace(hour=15)))  # مرة وحدة باليوم
+        # الإعداد محفوظ
+        again = notify.Notifier(self.pd, TEXTS, show=lambda t, b: True)
+        self.assertTrue(again.enabled)
+        self.assertEqual(again.settings["last_day"], today.strftime("%Y-%m-%d"))
+
+    def test_toggle_off(self):
+        self.n.toggle("en", check_now=False)
+        self.assertIn("off", self.n.toggle("en", check_now=False).lower())
+        self.assertFalse(self.n.enabled)
 
 
 class ReportTest(Base):

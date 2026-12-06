@@ -15,11 +15,14 @@ import shutil
 
 # مفاتيح النصوص اللي بتستعملها واجهة الكمبيوتر
 KEYS = [
+    "scanAgain", "rescanRecommended", "lowConfidenceRescan",
+    "notifEnabled", "notifDisabled", "notifTitle", "notifTitleOne",
     "appTitle", "subtitle", "greetMorning", "greetAfternoon", "greetEvening", "gardenHealth", "gardenSummary",
     "gardenSummaryEmpty", "seasonalTip", "diagnosis", "diseaseRisk", "riskLow", "riskMedium", "riskHigh",
     "breakdown", "treatment", "natural", "chemical", "chemicalNote", "confidence", "scansCount",
     # النباتات، العلاج، التقدّم، التذكيرات والإحصائيات (نفس الكلمات بالتطبيقين)
     "myGarden", "gardenEmpty", "statusHealthy", "needsCare", "lastScan", "savedToPlant", "changePlant", "newPlant",
+    "speciesAdjusted", "speciesMismatch",
     "plantName", "plantLocation", "plantNotes", "editPlant", "favorite", "deletePlant", "deletePlantConfirm",
     "nameRequired", "scans", "treatmentPlans", "noTreatments", "startTreatment", "treatmentStarted", "treatmentOf",
     "rescanTask", "tasksDone", "tPending", "tInProgress", "tCompleted", "tCancelled", "cancelTreatment",

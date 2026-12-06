@@ -1,6 +1,7 @@
 // شاشة سجل الفحوصات، وشاشة تفاصيل الفحص.
 
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
@@ -59,12 +60,14 @@ class HistoryPage extends StatefulWidget {
     required this.classes,
     required this.info,
     required this.lang,
+    this.onRescan,
   });
 
   final PlantDoctorDb data;
   final List<PlantClass> classes;
   final DiseaseInfoBook? info;
   final String lang;
+  final Future<void> Function(Uint8List? bytes)? onRescan;
 
   @override
   State<HistoryPage> createState() => _HistoryPageState();
@@ -152,37 +155,28 @@ class _HistoryPageState extends State<HistoryPage> {
                 ],
               ),
             )
-          : ListView.separated(
+          : GridView.builder(
+              padding: const EdgeInsets.all(12),
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 220,
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: 0.78,
+              ),
               itemCount: scans.length,
-              separatorBuilder: (context, i) => const Divider(height: 1),
               itemBuilder: (context, i) {
                 final s = scans[i];
                 final preds = predictionsOf(s, _byId);
                 final best = preds.isEmpty ? null : preds.first;
                 final healthy = best?.cls.healthy ?? false;
                 final plant = _data.plants.get(s.plantId);
-                return Dismissible(
+                final badge = healthy ? Colors.green.shade600 : Colors.deepOrange.shade400;
+                return Card(
                   key: ValueKey(s.id),
-                  direction: DismissDirection.endToStart,
-                  background: Container(
-                    color: scheme.errorContainer,
-                    alignment: AlignmentDirectional.centerEnd,
-                    padding: const EdgeInsetsDirectional.only(end: 20),
-                    child: Icon(Icons.delete_outline, color: scheme.onErrorContainer),
-                  ),
-                  onDismissed: (_) => _deleteWithUndo(s),
-                  child: ListTile(
-                    leading: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: StoredImage(data: _data, path: s.imagePath, width: 56, height: 56, iconSize: 24),
-                    ),
-                    title: Text(best?.cls.label(widget.lang) ?? s.diseaseName),
-                    subtitle: Text('${plant != null ? '${plant.name}  ·  ' : ''}${formatTime(s.scanDate)}  ·  '
-                        '${percent(s.confidence)}${s.photoCount > 1 ? '  ·  📷 ${s.photoCount}' : ''}'),
-                    trailing: Icon(
-                      healthy ? Icons.check_circle : Icons.warning_amber_rounded,
-                      color: healthy ? Colors.green.shade600 : Colors.deepOrange.shade400,
-                    ),
+                  margin: EdgeInsets.zero,
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onLongPress: () => _askDelete(s),
                     onTap: preds.isEmpty
                         ? null
                         : () async {
@@ -195,16 +189,92 @@ class _HistoryPageState extends State<HistoryPage> {
                                   data: _data,
                                   info: widget.info,
                                   lang: widget.lang,
+                                  onRescan: widget.onRescan,
                                 ),
                               ),
                             );
                             if (mounted) setState(() {});
                           },
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              StoredImage(data: _data, path: s.imagePath, iconSize: 36),
+                              PositionedDirectional(
+                                top: 6,
+                                end: 6,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(color: badge, borderRadius: BorderRadius.circular(10)),
+                                  child: Text(percent(s.confidence),
+                                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+                                ),
+                              ),
+                              if (s.photoCount > 1)
+                                PositionedDirectional(
+                                  top: 6,
+                                  start: 6,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(10)),
+                                    child: Text('📷 ${s.photoCount}', style: const TextStyle(color: Colors.white, fontSize: 12)),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(healthy ? Icons.check_circle : Icons.warning_amber_rounded, size: 16, color: badge),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text(best?.cls.label(widget.lang) ?? s.diseaseName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${plant != null ? '${plant.name} · ' : ''}${formatTime(s.scanDate)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 );
               },
             ),
     );
+  }
+
+  /// ضغطة طويلة على فحص بالشبكة: قائمة صغيرة فيها مسح (مع تراجع).
+  Future<void> _askDelete(Scan s) async {
+    final del = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: ListTile(
+          leading: const Icon(Icons.delete_outline),
+          title: Text(t('delete')),
+          onTap: () => Navigator.pop(ctx, true),
+        ),
+      ),
+    );
+    if (del == true && mounted) await _deleteWithUndo(s);
   }
 }
 
@@ -216,6 +286,7 @@ class ScanDetailPage extends StatefulWidget {
     required this.data,
     required this.info,
     required this.lang,
+    this.onRescan,
   });
 
   final Scan scan;
@@ -223,6 +294,9 @@ class ScanDetailPage extends StatefulWidget {
   final PlantDoctorDb data;
   final DiseaseInfoBook? info;
   final String lang;
+
+  /// فحص تاني (صورة = تحليل نفس الصورة من جديد، null = الكاميرا). null = ما في زر.
+  final Future<void> Function(Uint8List? bytes)? onRescan;
 
   @override
   State<ScanDetailPage> createState() => _ScanDetailPageState();
@@ -232,6 +306,36 @@ class _ScanDetailPageState extends State<ScanDetailPage> {
   bool _thermal = false;
 
   String t(String key) => tr(widget.lang, key);
+
+  Future<void> _rescan(Scan scan) async {
+    final file = widget.data.images.file(scan.imagePath);
+    final hasPhoto = file.existsSync();
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (hasPhoto)
+              ListTile(
+                leading: const Icon(Icons.image_search),
+                title: Text(t('reanalyzePhoto')),
+                subtitle: Text(t('reanalyzePhotoHint')),
+                onTap: () => Navigator.pop(ctx, 'same'),
+              ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: Text(t('takeNewPhoto')),
+              onTap: () => Navigator.pop(ctx, 'camera'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    await widget.onRescan!(choice == 'same' ? await file.readAsBytes() : null);
+    if (mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -264,6 +368,13 @@ class _ScanDetailPageState extends State<ScanDetailPage> {
             spacing: 8,
             runSpacing: 4,
             children: [
+              // افحص مرة تانية: نفس الصورة من جديد (شاشة النتيجة الكاملة: زوم، حراري، صور تأكيد) أو صورة جديدة
+              if (widget.onRescan != null)
+                ActionChip(
+                  avatar: const Icon(Icons.center_focus_strong, size: 18),
+                  label: Text(t('scanAgain')),
+                  onPressed: () => _rescan(scan),
+                ),
               if (plant != null) Chip(avatar: const Icon(Icons.local_florist_outlined, size: 18), label: Text(plant.name)),
               Chip(label: Text(t(scanStatusKey[scan.status]!))),
               if (scan.thermalImagePath != null)

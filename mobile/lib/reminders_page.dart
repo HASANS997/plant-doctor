@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_services.dart';
+import 'care_notifications.dart';
 import 'data/database.dart';
 import 'reminders.dart';
 import 'strings.dart';
@@ -107,7 +108,7 @@ Future<bool> showReminderSheet(
                           plantId: plantId,
                           title: tr(lang, reminderTypeKey[type]!),
                           type: type,
-                          scheduledAt: dateOnly(DateTime.now()).add(Duration(days: every)),
+                          scheduledAt: dateOnly(clockNow()).add(Duration(days: every)),
                           repeatRule: everyDaysRule(every),
                         ));
                       } catch (e) {
@@ -151,7 +152,7 @@ class ReminderTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final now = DateTime.now();
+    final now = clockNow();
     final left = reminder.daysLeft(now);
     final dueColor = left < 0
         ? scheme.error
@@ -208,9 +209,10 @@ class _RemindersPageState extends State<RemindersPage> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    WidgetsBinding.instance.addPostFrameCallback((_) => CareNotifications.sync(widget.data, widget.lang));
     final items = [for (final r in widget.data.reminders.all()) if (r.isEnabled) r];
     return Scaffold(
-      appBar: AppBar(title: Text(t('reminders'))),
+      appBar: AppBar(title: Text(t('reminders')), actions: [NotificationBell(data: widget.data, lang: widget.lang)]),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _add,
         icon: const Icon(Icons.alarm_add),

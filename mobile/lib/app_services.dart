@@ -1,5 +1,7 @@
 // كل اللي بتحتاجه الشاشات بعد ما يجهز الموديل، بمكان واحد بدل ما ننقل كل شي لحاله.
 
+import 'dart:typed_data';
+
 import 'classifier.dart';
 import 'data/database.dart';
 import 'disease_info.dart';
@@ -17,6 +19,10 @@ class AppServices {
 
   /// المزامنة السحابية (null إذا ما في داتابيز).
   final SyncService? sync;
+
+  /// فحص تاني من شاشة تفاصيل فحص قديم: صورة = منحلّلها من جديد، null = الكاميرا.
+  /// الشاشة الرئيسية بتعبّيها.
+  Future<void> Function(Uint8List? bytes)? rescan;
 
   late final Map<String, PlantClass> classesById = {for (final c in classifier.classes) c.id: c};
 

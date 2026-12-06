@@ -3,6 +3,7 @@ package com.plantdoctor.plant_doctor
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import io.flutter.embedding.android.FlutterActivity
@@ -14,11 +15,13 @@ import io.flutter.plugin.common.MethodChannel
  * - getClipboardImage: الصورة المنسوخة (Flutter بيقرأ نص بس من الحافظة).
  * - getSharedImage: صورة انشاركت للتطبيق وهو مسكّر ("مشاركة ← Plant Doctor").
  * - getFilesDir: مجلد التطبيق الخاص، منحفظ فيه سجل الفحوصات.
+ * - scheduleCareNotifications / requestNotificationPermission: إشعارات التذكيرات (CareNotifier.kt).
  * - sharedImage (من Android لـ Dart): صورة انشاركت والتطبيق مفتوح.
  */
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var pendingShared: ByteArray? = null
+    private var permissionResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -34,6 +37,13 @@ class MainActivity : FlutterActivity() {
                             pendingShared = null
                         }
                         "getFilesDir" -> result.success(filesDir.absolutePath)
+                        "scheduleCareNotifications" -> {
+                            @Suppress("UNCHECKED_CAST")
+                            val plan = call.argument<List<Map<String, Any?>>>("plan") ?: emptyList()
+                            CareNotifier.schedule(this@MainActivity, plan, call.argument<String>("channel"))
+                            result.success(true)
+                        }
+                        "requestNotificationPermission" -> requestNotificationPermission(result)
                         else -> result.notImplemented()
                     }
                 } catch (e: Exception) {
@@ -41,6 +51,27 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+    }
+
+    /** إذن الإشعارات (Android 13+ بيسأل المستخدم). بيرجّع true إذا مسموح. */
+    private fun requestNotificationPermission(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < 33 ||
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        ) {
+            result.success(true)
+            return
+        }
+        permissionResult?.success(false)
+        permissionResult = result
+        requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), NOTIF_REQUEST)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != NOTIF_REQUEST) return
+        val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+        permissionResult?.success(granted)
+        permissionResult = null
     }
 
     // صورة انشاركت والتطبيق مفتوح أصلاً
@@ -78,5 +109,9 @@ class MainActivity : FlutterActivity() {
             contentResolver.openInputStream(uri)?.use { return it.readBytes() }
         }
         return null
+    }
+
+    companion object {
+        private const val NOTIF_REQUEST = 4201
     }
 }

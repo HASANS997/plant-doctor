@@ -51,5 +51,15 @@ Future<PlantDoctorDb> openAppData({
     debugPrint('Old data import failed: $e'); // الملفات القديمة بتضل، والتطبيق بيكمّل
   }
   pd.images.cleanOrphans();
+  // بقايا الحديقة التجريبية من نسخة تجريبية قديمة (المزرعة الذكية انشالت)
+  final demo = Directory('$base/plant_doctor_demo');
+  if (demo.existsSync()) {
+    try {
+      demo.deleteSync(recursive: true);
+    } catch (e) {
+      debugPrint('Old demo data cleanup failed: $e');
+    }
+  }
   return pd;
 }
+

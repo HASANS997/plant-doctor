@@ -16,6 +16,14 @@ class NativeBridge {
   /// مجلد التطبيق الخاص على الموبايل.
   static Future<String?> filesDir() => _channel.invokeMethod<String>('getFilesDir');
 
+  /// إشعارات التذكيرات: الخطة الجديدة بتحل محل القديمة (قائمة فاضية = ولا إشعار).
+  static Future<void> scheduleCareNotifications(List<Map<String, Object>> plan, String channelName) =>
+      _channel.invokeMethod<bool>('scheduleCareNotifications', {'plan': plan, 'channel': channelName});
+
+  /// إذن الإشعارات (Android 13+ بيسأل المستخدم). true = مسموح.
+  static Future<bool> requestNotificationPermission() async =>
+      await _channel.invokeMethod<bool>('requestNotificationPermission') ?? false;
+
   /// بيتنادى لما تنشارك صورة والتطبيق مفتوح.
   static void onSharedImage(void Function(Uint8List bytes) handler) {
     _channel.setMethodCallHandler((call) async {

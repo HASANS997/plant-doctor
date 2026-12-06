@@ -8,6 +8,14 @@ const _uuid = Uuid();
 /// UUID جديد (v4، أحرف صغيرة) — نفس الشكل بالموبايل والكمبيوتر.
 String newId() => _uuid.v4();
 
+DateTime Function()? _clock;
+
+/// ساعة بديلة (للاختبارات). null = الساعة الحقيقية.
+void setClock(DateTime Function()? fn) => _clock = fn;
+
+/// "هلق" لكل التطبيق (بدل clockNow()).
+DateTime clockNow() => _clock?.call() ?? DateTime.now();
+
 /// الوقت بصيغة الداتابيز: UTC، ISO 8601 بالملي ثانية وآخره Z (2026-10-31T14:03:22.123Z).
 String ts(DateTime d) {
   final u = d.toUtc();
@@ -77,7 +85,7 @@ class Plant {
     this.notes,
     this.isFavorite = false,
     DateTime? updatedAt,
-  }) : updatedAt = updatedAt ?? DateTime.now();
+  }) : updatedAt = updatedAt ?? clockNow();
 
   factory Plant.fromRow(Map<String, Object?> r) => Plant(
         id: r['plant_id']! as String,
@@ -141,7 +149,7 @@ class Scan {
     DateTime? updatedAt,
   })  : assert(predictions.isNotEmpty),
         status = status ?? statusFor(predictions, looksLikeLeaf),
-        updatedAt = updatedAt ?? DateTime.now();
+        updatedAt = updatedAt ?? clockNow();
 
   factory Scan.fromRow(Map<String, Object?> r, List<ScanPrediction> predictions) => Scan(
         id: r['scan_id']! as String,
@@ -172,8 +180,8 @@ class Scan {
   final DateTime scanDate;
   final String imagePath;
 
-  /// أعلى 3 أصناف، الأول هو النتيجة.
-  final List<ScanPrediction> predictions;
+  /// أعلى 3 أصناف، الأول هو النتيجة (مرتّبة حسب نوع النبتة، شوف fitToSpecies).
+  List<ScanPrediction> predictions;
   String? symptoms;
   String? diagnosisNotes;
   String? thermalImagePath;
@@ -195,6 +203,12 @@ class Scan {
   double get confidence => predictions.first.p;
   String get species => speciesOf(diseaseName);
   bool get isHealthy => isHealthyClass(diseaseName);
+
+  /// تخمين الموديل الأصلي (أعلى احتمال)، حتى لو النتيجة انعدّلت حسب نوع النبتة.
+  ScanPrediction get modelTop => predictions.reduce((a, b) => b.p > a.p ? b : a);
+
+  /// النتيجة مش أول تخمين للموديل، لأنو النبتة من نوع تاني.
+  bool get adjusted => modelTop.classId != diseaseName;
 
   /// احتمال إنها سليمة × 100 (من الأصناف المحفوظة).
   double get healthScore => healthScoreOf(predictions);
@@ -247,6 +261,30 @@ ScanStatus statusFor(List<ScanPrediction> preds, bool looksLikeLeaf) {
   return isHealthyClass(preds.first.classId) ? ScanStatus.healthy : ScanStatus.active;
 }
 
+/// التشخيص حسب نوع النبتة اللي انحفظ فيها الفحص (نفس fit_to_species بالكمبيوتر).
+/// أحسن صنف من نوع النبتة بيصير الأول، والباقي حسب الاحتمال؛ ما في شي بينحذف، فأعلى احتمال بيضل
+/// تخمين الموديل الأصلي. match=false يعني ولا صنف من نوع النبتة.
+({List<T> list, bool match}) fitToSpecies<T>(List<T> preds, String? species,
+    {required String Function(T) classOf, required double Function(T) probOf}) {
+  final byP = [...preds]..sort((a, b) => probOf(b).compareTo(probOf(a)));
+  if (species == null || species.isEmpty) return (list: byP, match: true);
+  final fitted = [
+    ...byP.where((x) => speciesOf(classOf(x)) == species),
+    ...byP.where((x) => speciesOf(classOf(x)) != species),
+  ];
+  return (list: fitted, match: speciesOf(classOf(fitted.first)) == species);
+}
+
+/// بيرتّب نتايج الفحص حسب نوع نبتته وبيعدّل الحالة: ولا تخمين من نوع النبتة = "غير مؤكد" (فما في بدء علاج).
+/// "عم يتعالج" و"تعافت" ما بيتغيّروا، و"مش ورقة" بيضل غير مؤكد.
+Scan applyPlantSpecies(Scan s, String? species) {
+  final fit = fitToSpecies<ScanPrediction>(s.predictions, species, classOf: (x) => x.classId, probOf: (x) => x.p);
+  s.predictions = fit.list;
+  if (!s.looksLikeLeaf || s.status == ScanStatus.treating || s.status == ScanStatus.resolved) return s;
+  s.status = fit.match ? statusFor(s.predictions, true) : ScanStatus.uncertain;
+  return s;
+}
+
 class Treatment {
   Treatment({
     required this.id,
@@ -259,7 +297,7 @@ class Treatment {
     this.status = TreatmentStatus.pending,
     this.notes,
     DateTime? updatedAt,
-  }) : updatedAt = updatedAt ?? DateTime.now();
+  }) : updatedAt = updatedAt ?? clockNow();
 
   factory Treatment.fromRow(Map<String, Object?> r) => Treatment(
         id: r['treatment_id']! as String,
@@ -312,7 +350,7 @@ class TreatmentTask {
     this.completedAt,
     this.sortOrder = 0,
     DateTime? updatedAt,
-  }) : updatedAt = updatedAt ?? DateTime.now();
+  }) : updatedAt = updatedAt ?? clockNow();
 
   factory TreatmentTask.fromRow(Map<String, Object?> r) => TreatmentTask(
         id: r['task_id']! as String,
@@ -359,7 +397,7 @@ class PlantProgress {
     this.healthScore,
     this.notes,
     DateTime? updatedAt,
-  }) : updatedAt = updatedAt ?? DateTime.now();
+  }) : updatedAt = updatedAt ?? clockNow();
 
   factory PlantProgress.fromRow(Map<String, Object?> r) => PlantProgress(
         id: r['progress_id']! as String,
@@ -416,7 +454,7 @@ class Reminder {
     this.isEnabled = true,
     this.lastTriggeredAt,
     DateTime? updatedAt,
-  }) : updatedAt = updatedAt ?? DateTime.now();
+  }) : updatedAt = updatedAt ?? clockNow();
 
   factory Reminder.fromRow(Map<String, Object?> r) => Reminder(
         id: r['reminder_id']! as String,

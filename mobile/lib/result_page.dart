@@ -99,7 +99,7 @@ class _ResultPageState extends State<ResultPage> {
     Scan build(String id, String plantId, String imagePath) => Scan(
           id: id,
           plantId: plantId,
-          scanDate: previous?.scanDate ?? DateTime.now(),
+          scanDate: previous?.scanDate ?? clockNow(),
           imagePath: imagePath,
           predictions: [for (final p in preds.take(3)) (classId: p.cls.id, p: p.probability.clamp(0.0, 1.0))],
           symptoms: widget.services.info.forClass(best)?.symptomsIn('en'),
@@ -132,7 +132,12 @@ class _ResultPageState extends State<ResultPage> {
     if (data == null || s == null) return;
     final best = _combined.first.cls;
     final p = await choosePlantSheet(context,
-        data: data, species: best.plantId, currentId: s.plantId, newName: best.plantName(widget.lang), lang: widget.lang);
+        data: data,
+        species: best.plantId,
+        currentId: s.plantId,
+        newName: best.plantName(widget.lang),
+        lang: widget.lang,
+        speciesName: (sp) => widget.services.plantName(sp, widget.lang));
     if (p == null || !mounted) return;
     guardData(context, widget.lang, () => _sessionScan = data.scans.update(s..plantId = p.id));
     setState(() {});
@@ -264,12 +269,33 @@ class _ResultPageState extends State<ResultPage> {
     final scheme = theme.colorScheme;
     final result = _result;
     final hideResult = result != null && !result.looksLikeLeaf && !_showAnyway;
-    final combined = result != null && !hideResult ? _combined : null;
-    final best = combined?.first.cls;
-    final info = widget.services.info;
-    final details = best != null ? info.forClass(best) : null;
     final data = widget.services.data;
     final session = _sessionScan == null ? null : data?.scans.get(_sessionScan!.id);
+    final modelOrder = result != null && !hideResult ? _combined : null;
+    // النتيجة حسب نوع النبتة اللي انحفظ فيها الفحص: نفس قاعدة الداتابيز (أول 3 تخمينات بس)،
+    // فاللي بالشاشة هو نفس اللي انحفظ
+    final plantSpecies = session == null ? null : data?.plants.get(session.plantId)?.species;
+    final fit = modelOrder == null
+        ? null
+        : fitToSpecies<Prediction>(modelOrder.take(3).toList(), plantSpecies,
+            classOf: (p) => p.cls.id, probOf: (p) => p.probability);
+    final combined = fit == null ? null : [...fit.list, ...modelOrder!.skip(3)];
+    final best = combined?.first.cls;
+    // التأكيد أقل من 50%: منوصّي بفحص تاني (بغير هيك زر الفحص التاني موجود عادي واختياري)
+    final lowConfidence = combined != null && !hideResult && combined.first.probability < 0.5;
+    final info = widget.services.info;
+    final details = best != null ? info.forClass(best) : null;
+    final speciesName = plantSpecies == null ? '' : widget.services.plantName(plantSpecies, widget.lang);
+    final String? speciesNote = fit == null || plantSpecies == null || !result!.looksLikeLeaf
+        ? null
+        : !fit.match
+            ? tr(widget.lang, 'speciesMismatch').replaceAll('{s}', speciesName)
+            : best!.id != modelOrder!.first.cls.id
+                ? tr(widget.lang, 'speciesAdjusted')
+                    .replaceAll('{m}', modelOrder.first.cls.label(widget.lang))
+                    .replaceAll('{p}', percent(modelOrder.first.probability))
+                    .replaceAll('{s}', speciesName)
+                : null;
 
     return Scaffold(
       body: CustomScrollView(
@@ -388,6 +414,41 @@ class _ResultPageState extends State<ResultPage> {
                     },
                   ),
                 if (result != null && combined != null && best != null) ...[
+                  if (speciesNote != null)
+                    Notice(
+                      icon: fit!.match ? Icons.info_outline : Icons.warning_amber_rounded,
+                      text: speciesNote,
+                      color: fit.match ? scheme.primary : scheme.error,
+                    ),
+                  if (lowConfidence)
+                    Card(
+                      color: scheme.tertiaryContainer,
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(Icons.replay_circle_filled_outlined, color: scheme.onTertiaryContainer),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(t('lowConfidenceRescan'),
+                                      style: TextStyle(color: scheme.onTertiaryContainer)),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            FilledButton.icon(
+                              onPressed: () => Navigator.pop(context, ResultAction.rescan),
+                              icon: const Icon(Icons.center_focus_strong),
+                              label: Text(t('rescanRecommended')),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   DiagnosisCard(
                     results: combined,
                     lang: widget.lang,
@@ -422,20 +483,32 @@ class _ResultPageState extends State<ResultPage> {
           child: Row(
             children: [
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => Navigator.pop(context, ResultAction.rescan),
-                  icon: const Icon(Icons.center_focus_strong),
-                  label: Text(t('scanAgain')),
-                ),
+                child: lowConfidence
+                    ? FilledButton.icon(
+                        onPressed: () => Navigator.pop(context, ResultAction.rescan),
+                        icon: const Icon(Icons.center_focus_strong),
+                        label: Text(t('rescanRecommended'), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      )
+                    : OutlinedButton.icon(
+                        onPressed: () => Navigator.pop(context, ResultAction.rescan),
+                        icon: const Icon(Icons.center_focus_strong),
+                        label: Text(t('scanAgain')),
+                      ),
               ),
               if (best != null && data != null) ...[
                 const SizedBox(width: 12),
                 Expanded(
-                  child: FilledButton.icon(
-                    onPressed: () => _schedule(best),
-                    icon: const Icon(Icons.alarm_add),
-                    label: Text(t('scheduleReminder'), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  ),
+                  child: lowConfidence
+                      ? OutlinedButton.icon(
+                          onPressed: () => _schedule(best),
+                          icon: const Icon(Icons.alarm_add),
+                          label: Text(t('scheduleReminder'), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        )
+                      : FilledButton.icon(
+                          onPressed: () => _schedule(best),
+                          icon: const Icon(Icons.alarm_add),
+                          label: Text(t('scheduleReminder'), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ),
                 ),
               ],
             ],

@@ -212,6 +212,8 @@ CSS = """
 .pd-agenda li:last-child { border-bottom: none; }
 .pd-agenda .pd-when { min-width: 92px; font-weight: 700; color: var(--pd-c); }
 .pd-agenda small { opacity: .7; }
+.pd-agenda-box .pd-card { max-height: 300px; overflow-y: auto; padding-top: 6px; padding-bottom: 6px; scrollbar-width: thin; }
+.pd-agenda-box .pd-agenda li { padding: 6px 0; }
 """
 
 

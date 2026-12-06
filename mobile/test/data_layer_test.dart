@@ -375,6 +375,58 @@ void main() {
     });
   });
 
+  // النتيجة بتتبع نوع النبتة اللي انحفظ فيها الفحص (نفس PlantSpeciesTest بالكمبيوتر)
+  group('plant type check', () {
+    const tomatoGuess = <ScanPrediction>[
+      (classId: 'Tomato___Septoria_leaf_spot', p: 0.24),
+      (classId: 'Apple___Cedar_apple_rust', p: 0.20),
+    ];
+    Scan peachOn(Plant plant, {bool leaf = true}) =>
+        addScan(pd, plant, 'Peach___Bacterial_spot', p: 0.36, more: tomatoGuess, leaf: leaf);
+
+    test('the best guess of the plant type wins, nothing is dropped', () {
+      final s = pd.scans.get(peachOn(addPlant(pd, 'Tomato')).id)!;
+      expect(s.diseaseName, 'Tomato___Septoria_leaf_spot');
+      expect(s.status, ScanStatus.active);
+      expect(s.adjusted, isTrue);
+      expect(s.modelTop.classId, 'Peach___Bacterial_spot');
+      expect(s.predictions, hasLength(3));
+    });
+
+    test('no guess of the plant type makes the scan uncertain', () {
+      final s = pd.scans.get(peachOn(addPlant(pd, 'Grape')).id)!;
+      expect(s.diseaseName, 'Peach___Bacterial_spot');
+      expect(s.status, ScanStatus.uncertain);
+    });
+
+    test('moving a scan refits it both ways', () {
+      final peach = addPlant(pd, 'Peach'), tomato = addPlant(pd, 'Tomato');
+      final s = peachOn(peach);
+      expect(pd.scans.get(s.id)!.adjusted, isFalse);
+      pd.scans.update(s..plantId = tomato.id);
+      expect(pd.scans.get(s.id)!.diseaseName, 'Tomato___Septoria_leaf_spot');
+      pd.scans.update(s..plantId = peach.id);
+      final back = pd.scans.get(s.id)!;
+      expect((back.diseaseName, back.adjusted), ('Peach___Bacterial_spot', false));
+    });
+
+    test('treating and not-a-leaf keep their status', () {
+      final tomato = addPlant(pd, 'Tomato'), grape = addPlant(pd, 'Grape');
+      final s = addScan(pd, tomato, 'Tomato___Late_blight');
+      pd.treatments.startFromScan(s, name: 'Treat', steps: ['Spray'], rescanTitle: 'Scan again');
+      pd.scans.update(pd.scans.get(s.id)!..plantId = grape.id);
+      expect(pd.scans.get(s.id)!.status, ScanStatus.treating);
+      expect(pd.scans.get(peachOn(tomato, leaf: false).id)!.status, ScanStatus.uncertain);
+    });
+
+    test('a healthy guess of the plant type', () {
+      final apple = addPlant(pd, 'Apple');
+      final s = addScan(pd, apple, 'Peach___healthy', p: 0.5, more: [(classId: 'Apple___healthy', p: 0.3)]);
+      final got = pd.scans.get(s.id)!;
+      expect((got.diseaseName, got.status), ('Apple___healthy', ScanStatus.healthy));
+    });
+  });
+
   group('statistics', () {
     test('are computed from the records', () {
       final tomato = addPlant(pd, 'Tomato'), apple = addPlant(pd, 'Apple'), grape = addPlant(pd, 'Grape');

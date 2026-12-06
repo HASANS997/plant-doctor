@@ -93,7 +93,9 @@ class _PlantPageState extends State<PlantPage> {
     await Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => ScanDetailPage(scan: s, predictions: preds, data: _data, info: widget.services.info, lang: widget.lang),
+        builder: (_) => ScanDetailPage(
+            scan: s, predictions: preds, data: _data, info: widget.services.info, lang: widget.lang,
+            onRescan: widget.services.rescan),
       ),
     );
     _refresh();

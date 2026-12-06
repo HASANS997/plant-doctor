@@ -1,13 +1,14 @@
 // 🌿 طبيب النبات — كشف أمراض النبات من صورة ورقة، بدون إنترنت.
 
-import 'dart:typed_data';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'app_services.dart';
 import 'camera_page.dart';
+import 'care_notifications.dart';
 import 'classifier.dart';
 import 'data/app_data.dart';
 import 'data/database.dart';
@@ -75,7 +76,7 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final _picker = ImagePicker();
   AppServices? _services;
   bool _modelFailed = false;
@@ -89,6 +90,11 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // إشعارات التذكيرات: الإعداد المحفوظ (زر الجرس)
+    CareNotifications.init().then((_) {
+      if (mounted) setState(() {});
+    });
     Future.delayed(const Duration(milliseconds: 1100), () {
       if (mounted) setState(() => _minSplashDone = true);
     });
@@ -151,7 +157,9 @@ class _HomePageState extends State<HomePage> {
       // تغييرات وصلت من جهاز تاني: الشاشة الرئيسية بتتحدّث
       if (mounted && sync.remoteChanges != _seenRemote) setState(() => _seenRemote = sync.remoteChanges);
     });
-    setState(() => _services = AppServices(classifier: classifier, info: info, data: data, sync: sync));
+    final services = AppServices(classifier: classifier, info: info, data: data, sync: sync)
+      ..rescan = ((bytes) => bytes == null ? _scan() : _openImage(bytes));
+    setState(() => _services = services);
 
     // إذا التطبيق انفتح من "مشاركة"
     Uint8List? shared;
@@ -167,6 +175,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _services?.classifier.close();
     _services?.sync?.dispose();
     _services?.data?.close();
@@ -238,7 +247,7 @@ class _HomePageState extends State<HomePage> {
   void _openHistory() {
     final s = _services;
     if (s?.data == null) return;
-    _push(HistoryPage(data: s!.data!, classes: s.classifier.classes, info: s.info, lang: widget.lang));
+    _push(HistoryPage(data: s!.data!, classes: s.classifier.classes, info: s.info, lang: widget.lang, onRescan: s.rescan));
   }
 
   void _openGarden() {
@@ -269,22 +278,25 @@ class _HomePageState extends State<HomePage> {
         expand: false,
         initialChildSize: 0.6,
         maxChildSize: 0.9,
-        builder: (context, controller) => ListView(
-          controller: controller,
-          padding: padBottom(context, const EdgeInsets.fromLTRB(20, 0, 20, 24)),
-          children: [
-            Text(t('supported'), style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 4),
-            Text(t('supportedIntro')),
-            const SizedBox(height: 12),
-            for (final entry in byPlant.entries)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.eco_outlined),
-                title: Text(entry.value.first.plantName(widget.lang)),
-                subtitle: Text(entry.value.map((c) => c.diseaseName(widget.lang)).join(separator)),
-              ),
-          ],
+        // SelectionArea: الكلام بينحدد وبينسخ (ضغطة مطوّلة على اسم المرض)
+        builder: (context, controller) => SelectionArea(
+          child: ListView(
+            controller: controller,
+            padding: padBottom(context, const EdgeInsets.fromLTRB(20, 0, 20, 24)),
+            children: [
+              Text(t('supported'), style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 4),
+              Text(t('supportedIntro')),
+              const SizedBox(height: 12),
+              for (final entry in byPlant.entries)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.eco_outlined),
+                  title: Text(entry.value.first.plantName(widget.lang)),
+                  subtitle: Text(entry.value.map((c) => c.diseaseName(widget.lang)).join(separator)),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -293,7 +305,16 @@ class _HomePageState extends State<HomePage> {
   bool get _showSplash => !_minSplashDone || (_services == null && !_modelFailed);
 
   @override
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // رجعنا من الخلفية: ممكن يكون صار يوم جديد، فمنحدّث الإشعارات
+    if (state == AppLifecycleState.resumed) CareNotifications.sync(_services?.data, widget.lang);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    // الإشعارات بتتحدّث بعد كل تغيير (بتنبعت لـ Android بس إذا الخطة تغيّرت)
+    WidgetsBinding.instance.addPostFrameCallback((_) => CareNotifications.sync(_services?.data, widget.lang));
     // شاشة البداية لحد ما يجهز الموديل، وبعدين الشاشة الرئيسية بتظهر تدريجياً
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 450),
@@ -309,7 +330,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   String get _greeting {
-    final h = DateTime.now().hour;
+    final h = clockNow().hour;
     return t(h < 12 ? 'greetMorning' : (h < 18 ? 'greetAfternoon' : 'greetEvening'));
   }
 
@@ -319,7 +340,7 @@ class _HomePageState extends State<HomePage> {
     final s = _services;
     final ready = s != null;
     final data = s?.data;
-    final now = DateTime.now();
+    final now = clockNow();
     // كل الأرقام بتنحسب من الداتابيز هلق (ما في عدّادات محفوظة)
     DashboardStats? stats;
     try {
@@ -354,6 +375,7 @@ class _HomePageState extends State<HomePage> {
                       ],
                     ),
                   ),
+                  NotificationBell(data: data, lang: widget.lang),
                   IconButton(
                     icon: const Icon(Icons.history),
                     tooltip: t('history'),
@@ -693,6 +715,7 @@ class _RecentCard extends StatelessWidget {
                         data: data,
                         info: services.info,
                         lang: lang,
+                        onRescan: services.rescan,
                       ),
                     ),
                   ),

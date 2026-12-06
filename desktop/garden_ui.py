@@ -21,7 +21,19 @@ REMINDER_KEY = {"watering": "reminderWater", "fertilizing": "reminderFertilize",
                 "re_scan": "reminderCheck"}
 DEFAULT_EVERY = {"watering": 3, "fertilizing": 14, "treatment": 7, "re_scan": 7}
 FILTERS = ("all", "sick", "healthy", "unknown", "fav")
+# أعمدة جدول النباتات وعرض كل واحد (المجموع 100%)
+TABLE_KEYS = ("plantName", "colSpecies", "plantLocation", "colStatus", "colHealth", "colLastScan", "colTreatment",
+              "colNextCare")
+TABLE_WIDTHS = ["13%", "10%", "10%", "12%", "7%", "10%", "21%", "17%"]
 SORTS = ("name", "recent", "health")
+# عناوين أقسام الطيّ اللي بالكمبيوتر بس
+LOCAL = {"editPlan": {"ar": "✏️ عدّل الخطة (خطوة، ملاحظات)", "en": "✏️ Edit plan (steps, notes)",
+                      "tr": "✏️ Planı düzenle (adım, not)"},
+         "kind": {"ar": "النوع", "en": "Type", "tr": "Tür"}}
+
+
+def local(lang, key):
+    return LOCAL[key].get(lang, LOCAL[key]["en"])
 
 
 def status_label(texts, lang, status):
@@ -68,32 +80,39 @@ def every_text(texts, lang, days):
 class Garden:
     def __init__(self, gr, pd, texts, start, class_label, plant_label, info, disease_type, species=()):
         self.gr, self.pd, self.texts = gr, pd, texts
-        self.class_label, self.plant_label = class_label, plant_label
+        self.class_label, self.plant_label, self.start = class_label, plant_label, start
         self.info, self.disease_type, self.species = info, disease_type, list(species)
         t = lambda k, **f: texts(start, k, **f)  # noqa: E731
 
-        # ---------------- إدارة النباتات: إضافة، وجدول فيه بحث وفلترة وترتيب
-        with gr.Accordion(f"➕ {t('addPlant')}", open=False) as self.add_acc:
-            with gr.Row():
-                self.new_name = gr.Textbox(label=t("plantName"), max_lines=1)
-                self.new_species = gr.Dropdown(choices=self._species_choices(start), label=t("colSpecies"),
-                                               interactive=True, filterable=False)
-                self.new_location = gr.Textbox(label=t("plantLocation"), max_lines=1)
-            self.new_notes = gr.Textbox(label=t("plantNotes"), lines=1)
-            self.add_btn = gr.Button(t("addPlant"), variant="primary", size="sm")
+        # ---------------- إدارة النباتات: جدول فيه بحث وفلترة وترتيب (بعرض الصفحة لأنو أعمدته كتير)
         with gr.Accordion(f"🗂️ {t('plantsTable')}", open=True) as self.table_acc:
             with gr.Row():
                 self.search = gr.Textbox(label=t("search"), max_lines=1, scale=2)
                 self.filter = gr.Radio(choices=self._filter_choices(start), value="all", label=t("filterBy"), scale=3)
                 self.sort = gr.Dropdown(choices=self._sort_choices(start), value="name", label=t("sortBy"),
                                         interactive=True, filterable=False, scale=1)
-            self.table = gr.Dataframe(interactive=False, wrap=True, max_height=320, show_label=False)
+            self.table = gr.Dataframe(interactive=False, wrap=True, max_height=320, show_label=False,
+                                      column_widths=TABLE_WIDTHS)
         self.table_ids = gr.State([])
 
-        # ---------------- شاشة النبتة
-        self.plant = gr.Dropdown(choices=self._plant_choices(start), label=t("myGarden"), interactive=True,
-                                 filterable=False)
-        self.empty = gr.Markdown(t("gardenEmpty"))
+        # اختيار النبتة وإضافة نبتة جنب بعض
+        with gr.Row(equal_height=False):
+            with gr.Column(scale=2):
+                self.plant = gr.Dropdown(choices=self._plant_choices(start), label=t("myGarden"), interactive=True,
+                                         filterable=False)
+                self.empty = gr.Markdown(t("gardenEmpty"))
+            with gr.Column(scale=3):
+                with gr.Accordion(f"➕ {t('addPlant')}", open=False) as self.add_acc:
+                    with gr.Row():
+                        self.new_name = gr.Textbox(label=t("plantName"), max_lines=1)
+                        self.new_species = gr.Dropdown(choices=self._species_choices(start), label=t("colSpecies"),
+                                                       interactive=True, filterable=False)
+                    with gr.Row():
+                        self.new_location = gr.Textbox(label=t("plantLocation"), max_lines=1)
+                        self.new_notes = gr.Textbox(label=t("plantNotes"), max_lines=1)
+                    self.add_btn = gr.Button(t("addPlant"), variant="primary", size="sm")
+
+        # ---------------- شاشة النبتة: الراس، وتحته شبكة من عمودين
         with gr.Column(visible=False) as self.body:
             with gr.Row():
                 with gr.Column(scale=1, min_width=200):
@@ -101,81 +120,100 @@ class Garden:
                 with gr.Column(scale=2):
                     self.header = gr.HTML("")
                     self.trend = gr.HTML("")
-            with gr.Accordion(t("editPlant"), open=False) as self.edit_acc:
-                with gr.Row():
-                    self.name = gr.Textbox(label=t("plantName"), max_lines=1)
-                    self.location = gr.Textbox(label=t("plantLocation"), max_lines=1)
-                self.notes = gr.Textbox(label=t("plantNotes"), lines=2)
-                self.fav = gr.Checkbox(label=t("favorite"))
-                with gr.Row():
-                    self.save_btn = gr.Button(t("save"), variant="primary", size="sm")
-                    self.del_btn = gr.Button(t("deletePlant"), variant="stop", size="sm")
-                    self.confirm_btn = gr.Button(f"🗑️ {t('deletePlant')}", variant="stop", size="sm", visible=False)
+            with gr.Row(equal_height=False):
+                # العمود الكبير: العلاج والتقدّم
+                with gr.Column(scale=3, min_width=360):
+                    self._build_treatments(gr, t)
+                    self._build_progress(gr, t)
+                # العمود الصغير: التذكيرات، تعديل النبتة، فحوصاتها
+                with gr.Column(scale=2, min_width=300):
+                    self._build_reminders(gr, t, start)
+                    with gr.Accordion(t("editPlant"), open=False) as self.edit_acc:
+                        with gr.Row():
+                            self.name = gr.Textbox(label=t("plantName"), max_lines=1)
+                            self.location = gr.Textbox(label=t("plantLocation"), max_lines=1)
+                        self.notes = gr.Textbox(label=t("plantNotes"), lines=2)
+                        self.fav = gr.Checkbox(label=t("favorite"))
+                        with gr.Row():
+                            self.save_btn = gr.Button(t("save"), variant="primary", size="sm")
+                            self.del_btn = gr.Button(t("deletePlant"), variant="stop", size="sm")
+                            self.confirm_btn = gr.Button(f"🗑️ {t('deletePlant')}", variant="stop", size="sm",
+                                                         visible=False)
+                    with gr.Accordion(t("scans"), open=False) as self.scans_acc:
+                        self.scans = gr.Markdown("")
+        self.note = gr.Markdown("")
+        self.prog_sel = gr.State(None)
 
-            # خطط العلاج: الخطة المختارة (تقدّم، تعافي، مهام، ملاحظات) وخطة جديدة
-            with gr.Accordion(t("treatmentPlans"), open=True) as self.tr_acc:
-                self.tr = gr.Dropdown(show_label=False, interactive=True, filterable=False)
-                self.tr_bar = gr.HTML("")
-                self.tr_info = gr.Markdown("")
-                self.tasks = gr.CheckboxGroup(show_label=False, interactive=True)
+    def _build_treatments(self, gr, t):
+        """خطط العلاج: الخطة المختارة (تقدّم، تعافي، مهام، ملاحظات) وخطة جديدة."""
+        with gr.Accordion(t("treatmentPlans"), open=True) as self.tr_acc:
+            self.tr = gr.Dropdown(show_label=False, interactive=True, filterable=False)
+            self.tr_bar = gr.HTML("")
+            self.tr_info = gr.Markdown("")
+            self.tasks = gr.CheckboxGroup(show_label=False, interactive=True)
+            with gr.Row():
+                self.complete_btn = gr.Button(f"✅ {t('completePlan')}", size="sm")
+                self.cancel_btn = gr.Button(t("cancelTreatment"), size="sm")
+                self.tr_del = gr.Button(t("deleteTreatment"), size="sm", variant="stop")
+            with gr.Accordion(local(self.start, "editPlan"), open=False, visible=False) as self.tr_edit_acc:
                 with gr.Row():
                     self.step_title = gr.Textbox(label=t("stepTitle"), max_lines=1, scale=3)
-                    self.step_due = gr.Number(label=t("stepDueDays"), minimum=0, maximum=365, precision=0, scale=1)
-                    self.step_btn = gr.Button(t("addStep"), size="sm", scale=1)
+                    self.step_due = gr.Number(label=t("stepDueDays"), minimum=0, maximum=365, precision=0,
+                                              elem_classes=["pd-narrow"])
+                    self.step_btn = gr.Button(t("addStep"), size="sm")
                 with gr.Row():
                     self.tr_notes = gr.Textbox(label=t("planNotes"), lines=1, scale=4)
-                    self.tr_notes_btn = gr.Button(t("save"), size="sm", scale=1)
+                    self.tr_notes_btn = gr.Button(t("save"), size="sm")
+            with gr.Accordion(f"➕ {t('newPlan')}", open=False) as self.np_acc:
                 with gr.Row():
-                    self.complete_btn = gr.Button(f"✅ {t('completePlan')}", size="sm")
-                    self.cancel_btn = gr.Button(t("cancelTreatment"), size="sm")
-                    self.tr_del = gr.Button(t("deleteTreatment"), size="sm", variant="stop")
-                with gr.Accordion(f"➕ {t('newPlan')}", open=False) as self.np_acc:
-                    with gr.Row():
-                        self.np_name = gr.Textbox(label=t("planName"), max_lines=1, scale=3)
-                        self.np_rescan = gr.Number(value=7, label=t("planRescanDays"), minimum=0, maximum=90,
-                                                   precision=0, scale=1)
+                    self.np_name = gr.Textbox(label=t("planName"), max_lines=1, scale=3)
+                    self.np_rescan = gr.Number(value=7, label=t("planRescanDays"), minimum=0, maximum=90,
+                                               precision=0, elem_classes=["pd-narrow"])
+                with gr.Row():
                     self.np_steps = gr.Textbox(label=t("planSteps"), placeholder=t("planStepsHint"), lines=4)
-                    self.np_desc = gr.Textbox(label=t("planDescription"), lines=2)
-                    self.np_btn = gr.Button(t("createPlan"), variant="primary", size="sm")
+                    self.np_desc = gr.Textbox(label=t("planDescription"), lines=4)
+                self.np_btn = gr.Button(t("createPlan"), variant="primary", size="sm")
 
-            # التقدّم: صور مع علامة صحة وملاحظات، المقارنة، والتعافي مع الوقت
-            with gr.Accordion(t("progress"), open=True) as self.prog_acc:
-                self.recovery = gr.LinePlot(x="date", y="health", color="source", y_lim=[0, 100], height=220,
-                                            label=t("recoveryOverTime"), x_title=" ", y_title="%", visible=False)
-                self.prog = gr.Gallery(columns=6, height=190, allow_preview=False, show_label=False, object_fit="cover")
-                self.prog_del = gr.Button(t("delete"), size="sm", visible=False)
-                with gr.Row():
-                    self.before = gr.Dropdown(label=t("before"), interactive=True, filterable=False)
-                    self.after = gr.Dropdown(label=t("after"), interactive=True, filterable=False)
-                self.compare = gr.HTML("")
-                with gr.Row():
-                    self.prog_img = gr.Image(type="numpy", image_mode="RGB", label=t("addProgressPhoto"), height=160,
-                                             sources=["upload", "clipboard"], scale=2)
-                    with gr.Column(scale=2):
-                        self.prog_score = gr.Number(label=t("healthScoreOptional"), minimum=0, maximum=100, precision=0)
-                        self.prog_notes = gr.Textbox(label=t("progressNote"), lines=2)
-                        self.prog_btn = gr.Button(t("addProgressPhoto"), size="sm")
+    def _build_progress(self, gr, t):
+        """التقدّم: صور مع علامة صحة وملاحظات، المقارنة، والتعافي مع الوقت."""
+        with gr.Accordion(t("progress"), open=True) as self.prog_acc:
+            self.recovery = gr.LinePlot(x="date", y="health", color="source", y_lim=[0, 100], height=220,
+                                        label=t("recoveryOverTime"), x_title=" ", y_title="%", visible=False)
+            self.prog = gr.Gallery(columns=5, height=190, allow_preview=False, show_label=False, object_fit="cover")
+            self.prog_del = gr.Button(t("delete"), size="sm", visible=False)
+            with gr.Row():
+                self.before = gr.Dropdown(label=t("before"), interactive=True, filterable=False)
+                self.after = gr.Dropdown(label=t("after"), interactive=True, filterable=False)
+            self.compare = gr.HTML("")
+            with gr.Accordion(f"➕ {t('addProgressPhoto')}", open=False) as self.prog_add_acc:
+              with gr.Row():
+                self.prog_img = gr.Image(type="numpy", image_mode="RGB", label=t("addProgressPhoto"), height=160,
+                                         sources=["upload", "clipboard"], scale=2)
+                with gr.Column(scale=2):
+                    self.prog_score = gr.Number(label=t("healthScoreOptional"), minimum=0, maximum=100, precision=0)
+                    self.prog_notes = gr.Textbox(label=t("progressNote"), lines=2)
+                    self.prog_btn = gr.Button(t("addProgressPhoto"), size="sm")
 
-            # التذكيرات مع اقتراحات ذكية
-            with gr.Accordion(t("reminders"), open=True) as self.rem_acc:
-                self.rem_list = gr.Markdown("")
-                with gr.Row():
-                    self.rem = gr.Dropdown(show_label=False, interactive=True, filterable=False, scale=3)
-                    self.rem_done = gr.Button(t("markDone"), size="sm", scale=1)
-                    self.snooze_btn = gr.Button(f"💤 {t('snooze')}", size="sm", scale=1)
-                    self.rem_del = gr.Button(t("delete"), size="sm", variant="stop", scale=1)
-                with gr.Row():
-                    self.rem_type = gr.Dropdown(choices=self._type_choices(start), value="watering",
-                                                label=t("addReminder"), interactive=True, filterable=False)
-                    self.rem_every = gr.Number(value=3, minimum=0, maximum=365, precision=0, label=t("reminderRepeat"))
-                    self.rem_add = gr.Button(t("addReminder"), size="sm")
+    def _build_reminders(self, gr, t, start):
+        """التذكيرات مع اقتراحات ذكية."""
+        with gr.Accordion(t("reminders"), open=True) as self.rem_acc:
+            self.rem_list = gr.Markdown("")
+            self.rem = gr.Dropdown(show_label=False, interactive=True, filterable=False)
+            with gr.Row():
+                self.rem_done = gr.Button(t("markDone"), size="sm")
+                self.snooze_btn = gr.Button(f"💤 {t('snooze')}", size="sm")
+                self.rem_del = gr.Button(t("delete"), size="sm", variant="stop")
+            with gr.Accordion(f"➕ {t('addReminder')}", open=False) as self.rem_add_acc:
+              with gr.Row():
+                self.rem_type = gr.Dropdown(choices=self._type_choices(start), value="watering",
+                                            label=local(start, "kind"), interactive=True, filterable=False, scale=2)
+                self.rem_every = gr.Number(value=3, minimum=0, maximum=365, precision=0, label=t("reminderRepeat"),
+                                           elem_classes=["pd-narrow"])
+              self.rem_add = gr.Button(t("addReminder"), size="sm")
+            with gr.Column(visible=False) as self.smart_box:
                 self.smart_title = gr.Markdown(f"**💡 {t('smartTitle')}**")
                 self.smart_pick = gr.CheckboxGroup(show_label=False, interactive=True)
                 self.smart_btn = gr.Button(t("smartAdd"), size="sm", variant="primary")
-            with gr.Accordion(t("scans"), open=False) as self.scans_acc:
-                self.scans = gr.Markdown("")
-        self.note = gr.Markdown("")
-        self.prog_sel = gr.State(None)
 
     # ------------------------------------------------------------------ قراية
     def _species_choices(self, lg):
@@ -222,7 +260,7 @@ class Garden:
             rows = insights.plant_overview(self.pd)
         except Exception as e:
             print(f"⚠️ {e}")
-            return self.gr.update(value=pandas.DataFrame({"⚠️": [tx(lg, "dataError")]})), []
+            return self.gr.update(value=self._message_table(lg, f"⚠️ {tx(lg, 'dataError')}")), []
         q = (search or "").strip().lower()
         if q:
             rows = [r for r in rows if q in " ".join([r["plant"].name, r["plant"].location or "", r["plant"].notes or "",
@@ -252,8 +290,16 @@ class Garden:
                 tx(lg, "colNextCare"): f"{nxt.title} · {due_text(tx, lg, nxt)}" if nxt else "",
             })
         if not data:
-            return pandas.DataFrame({tx(lg, "plantName"): [tx(lg, "noMatches")]}), []
-        return pandas.DataFrame(data), [r["plant"].plant_id for r in rows]
+            return self._message_table(lg, tx(lg, "noMatches")), []
+        return pandas.DataFrame(data, columns=self._table_columns(lg)), [r["plant"].plant_id for r in rows]
+
+    def _table_columns(self, lg):
+        return [self.texts(lg, k) for k in TABLE_KEYS]
+
+    def _message_table(self, lg, text):
+        """رسالة بأول خانة، بنفس أعمدة الجدول (حتى تضل عروض الأعمدة مزبوطة)."""
+        cols = self._table_columns(lg)
+        return pandas.DataFrame([[text] + [""] * (len(cols) - 1)], columns=cols)
 
     def _suggestions(self, pid):
         return insights.suggestions(self.pd, pid, self._dtype)
@@ -288,7 +334,9 @@ class Garden:
                     self.add_btn: tx(lg, "addPlant"), self.np_btn: tx(lg, "createPlan"),
                     self.step_btn: tx(lg, "addStep"), self.tr_notes_btn: tx(lg, "save"),
                     self.smart_btn: tx(lg, "smartAdd"), self.smart_title: f"**💡 {tx(lg, 'smartTitle')}**"})
-        out[self.rem_type] = gr.update(choices=self._type_choices(lg), label=tx(lg, "addReminder"))
+        out[self.rem_type] = gr.update(choices=self._type_choices(lg), label=local(lg, "kind"))
+        out[self.rem_add_acc] = gr.update(label=f"➕ {tx(lg, 'addReminder')}")
+        out[self.prog_add_acc] = gr.update(label=f"➕ {tx(lg, 'addProgressPhoto')}")
         out[self.rem_every] = gr.update(label=tx(lg, "reminderRepeat"))
         out[self.prog_img] = gr.update(label=tx(lg, "addProgressPhoto"))
         out[self.prog_score] = gr.update(label=tx(lg, "healthScoreOptional"))
@@ -328,10 +376,7 @@ class Garden:
                 + (f" · {ui_style.esc(tx(lg, 'lastScan', t=local_date(latest.scan_date)))}" if latest else "") + "</div>",
                 f"<div>📝 {ui_style.esc(plant.notes)}</div>" if plant.notes else ""]
         out[self.header] = f'<div dir="{"rtl" if lg == "ar" else "ltr"}" class="pd-card">{"".join(rows)}</div>'
-        trend = pd.stats.plant_trend(pid)
-        svg = ui_style.health_svg([r["avg_health"] for r in trend])
-        out[self.trend] = (f'<div class="pd-card"><div class="pd-label">{ui_style.esc(tx(lg, "healthTrend"))}</div>{svg}</div>'
-                           if svg else "")
+        out[self.trend] = ""
         out[self.name] = gr.update(value=plant.name, label=tx(lg, "plantName"))
         out[self.location] = gr.update(value=plant.location or "", label=tx(lg, "plantLocation"))
         out[self.notes] = gr.update(value=plant.notes or "", label=tx(lg, "plantNotes"))
@@ -385,6 +430,7 @@ class Garden:
             out[self.tr_info] = tx(lg, "noTreatments")
             out[self.tasks] = gr.update(choices=[], value=[], visible=False)
         editable = bool(plan and plan.status != "cancelled")
+        out[self.tr_edit_acc] = gr.update(label=local(lg, "editPlan"), visible=editable)
         out[self.step_title] = gr.update(label=tx(lg, "stepTitle"), visible=editable)
         out[self.step_due] = gr.update(label=tx(lg, "stepDueDays"), visible=editable)
         out[self.tr_notes] = gr.update(value=plan.notes or "" if plan else "", label=tx(lg, "planNotes"), visible=editable)
@@ -416,7 +462,8 @@ class Garden:
         out[self.smart_pick] = gr.update(choices=[(self._suggestion_label(lg, s), s.key) for s in sugs],
                                          value=[], visible=bool(sugs))
         out[self.smart_btn] = gr.update(value=tx(lg, "smartAdd"), visible=bool(sugs))
-        out[self.smart_title] = f"**💡 {tx(lg, 'smartTitle')}**" + ("" if sugs else f"  \n{tx(lg, 'smartEmpty')}")
+        out[self.smart_title] = f"**💡 {tx(lg, 'smartTitle')}**"
+        out[self.smart_box] = gr.update(visible=bool(sugs))
 
         # الفحوصات (الأحدث أول)
         out[self.scans] = "\n".join(
@@ -445,6 +492,7 @@ class Garden:
                 self.np_acc, self.np_name, self.np_rescan, self.np_steps, self.np_desc, self.np_btn,
                 self.rem_acc, self.rem_list, self.rem, self.rem_done, self.snooze_btn, self.rem_del, self.rem_type,
                 self.rem_every, self.rem_add, self.smart_title, self.smart_pick, self.smart_btn,
+                self.tr_edit_acc, self.prog_add_acc, self.rem_add_acc, self.smart_box,
                 self.scans_acc, self.scans, self.note, self.prog_sel,
                 self.add_acc, self.table_acc, self.new_name, self.new_species, self.new_location, self.new_notes,
                 self.add_btn, self.search, self.filter, self.sort]

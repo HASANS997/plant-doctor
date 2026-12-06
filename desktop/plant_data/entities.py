@@ -13,8 +13,17 @@ def new_id():
     return str(uuid.uuid4())
 
 
+_clock = None  # ساعة بديلة (للاختبارات)، None = الساعة الحقيقية
+
+
+def set_clock(fn):
+    """fn() → وقت aware، أو None للساعة الحقيقية."""
+    global _clock
+    _clock = fn
+
+
 def now():
-    return datetime.now().astimezone()
+    return _clock() if _clock is not None else datetime.now().astimezone()
 
 
 def ts(d):
@@ -76,6 +85,27 @@ def status_for(preds, looks_like_leaf):
     if not looks_like_leaf:
         return "uncertain"
     return "healthy" if is_healthy_class(preds[0][0]) else "active"
+
+
+def fit_to_species(preds, species):
+    """التشخيص حسب نوع النبتة اللي انحفظ فيها الفحص (نفس fitToSpecies بالموبايل).
+    أحسن صنف من نوع النبتة بيصير الأول، والباقي حسب الاحتمال؛ ما في شي بينحذف، فأعلى احتمال
+    بيضل هو تخمين الموديل الأصلي. بيرجّع (preds, match)؛ match=False يعني ولا صنف من الـ3 من نوع النبتة."""
+    by_p = sorted(preds, key=lambda x: -x[1])
+    if not species:
+        return by_p, True
+    fitted = sorted(by_p, key=lambda x: species_of(x[0]) != species)  # sorted ثابت: الترتيب بالاحتمال بيضل
+    return fitted, species_of(fitted[0][0]) == species
+
+
+def apply_plant_species(scan, species):
+    """بيرتّب نتايج الفحص حسب نوع نبتته، وبيعدّل الحالة: إذا ولا تخمين من نوع النبتة، الفحص "غير مؤكد"
+    (فما بينعرض بدء علاج). "عم يتعالج" و"تعافت" ما بيتغيّروا إذا في تطابق، و"مش ورقة" بيضل غير مؤكد."""
+    scan.predictions, match = fit_to_species(scan.predictions, species)
+    if not scan.looks_like_leaf or scan.status in ("treating", "resolved"):
+        return scan
+    scan.status = status_for(scan.predictions, True) if match else "uncertain"
+    return scan
 
 
 def every_days_rule(days):
@@ -162,6 +192,16 @@ class Scan:
     @property
     def species(self):
         return species_of(self.disease_name)
+
+    @property
+    def model_top(self):
+        """تخمين الموديل الأصلي (أعلى احتمال)، حتى لو النتيجة انعدّلت حسب نوع النبتة."""
+        return max(self.predictions, key=lambda x: x[1])
+
+    @property
+    def adjusted(self):
+        """النتيجة مش أول تخمين للموديل، لأنو النبتة من نوع تاني."""
+        return self.model_top[0] != self.disease_name
 
     @property
     def health_score(self):
@@ -326,6 +366,6 @@ class Reminder:
 
 ENTITY_CLASSES = (Plant, Scan, Treatment, TreatmentTask, PlantProgress, Reminder)
 
-__all__ = ["new_id", "now", "ts", "parse_ts", "date_only", "is_healthy_class", "species_of", "health_score_of",
+__all__ = ["new_id", "now", "set_clock", "ts", "parse_ts", "date_only", "is_healthy_class", "species_of", "health_score_of",
            "severity_of", "status_for", "every_days_rule", "interval_days", "Plant", "Scan", "Treatment",
            "TreatmentTask", "PlantProgress", "Reminder", "ENTITY_CLASSES", "timedelta", "date"]
