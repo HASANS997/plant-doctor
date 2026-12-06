@@ -124,9 +124,9 @@ def monthly_scans(pd, months=12):
 
 
 # ------------------------------------------------------------------ جدول العناية والتذكيرات الذكية
-def agenda(pd, days=7, when=None):
-    """التذكيرات المفعّلة المتأخرة وخلال days يوم، الأقرب أول، مع اسم النبتة."""
-    names = {p.plant_id: p.name for p in pd.plants.all()}
+def agenda(pd, days=7, when=None, name_of=None):
+    """التذكيرات المفعّلة المتأخرة وخلال days يوم، الأقرب أول، مع اسم النبتة (name_of(plant) إذا انعطى، متل "تفاح #2")."""
+    names = {p.plant_id: (name_of(p) if name_of else p.name) for p in pd.plants.all()}
     rems = sorted(pd.reminders.due_within(days, when), key=lambda r: (r.scheduled_at, r.title))
     return [{"reminder": r, "plant": names.get(r.plant_id), "days_left": r.days_left(when)} for r in rems]
 

@@ -12,6 +12,7 @@ import pandas
 
 import ui_style
 from plant_data import Plant, Reminder, date_only, every_days_rule, insights, now
+from plant_data.entities import is_auto_name, plant_title
 
 STATUS_KEY = {"healthy": "statusHealthy", "active": "scanActive", "treating": "scanTreating",
               "resolved": "scanResolved", "uncertain": "scanUncertain"}
@@ -104,13 +105,21 @@ class Garden:
             with gr.Column(scale=3):
                 with gr.Accordion(f"➕ {t('addPlant')}", open=False) as self.add_acc:
                     with gr.Row():
-                        self.new_name = gr.Textbox(label=t("plantName"), max_lines=1)
+                        self.new_name = gr.Textbox(label=t("plantNickname"), max_lines=1)
                         self.new_species = gr.Dropdown(choices=self._species_choices(start), label=t("colSpecies"),
                                                        interactive=True, filterable=False)
                     with gr.Row():
                         self.new_location = gr.Textbox(label=t("plantLocation"), max_lines=1)
                         self.new_notes = gr.Textbox(label=t("plantNotes"), max_lines=1)
                     self.add_btn = gr.Button(t("addPlant"), variant="primary", size="sm")
+                # قديش عندي من كل نوع: كل نبتة بتاخد رقمها (تفاح #1، تفاح #2...)
+                with gr.Accordion(f"🔢 {t('plantCounts')}", open=False) as self.counts_acc:
+                    self.counts_md = gr.Markdown("")
+                    with gr.Row():
+                        self.count_species = gr.Dropdown(choices=self._species_choices(start), label=t("colSpecies"),
+                                                         interactive=True, filterable=False)
+                        self.count_num = gr.Number(value=0, minimum=0, maximum=99, precision=0, label=t("colCount"))
+                        self.count_btn = gr.Button(t("save"), variant="primary", size="sm")
 
         # ---------------- شاشة النبتة: الراس، وتحته شبكة من عمودين
         with gr.Column(visible=False) as self.body:
@@ -130,7 +139,7 @@ class Garden:
                     self._build_reminders(gr, t, start)
                     with gr.Accordion(t("editPlant"), open=False) as self.edit_acc:
                         with gr.Row():
-                            self.name = gr.Textbox(label=t("plantName"), max_lines=1)
+                            self.name = gr.Textbox(label=t("plantNickname"), max_lines=1)
                             self.location = gr.Textbox(label=t("plantLocation"), max_lines=1)
                         self.notes = gr.Textbox(label=t("plantNotes"), lines=2)
                         self.fav = gr.Checkbox(label=t("favorite"))
@@ -225,9 +234,32 @@ class Garden:
     def _sort_choices(self, lg):
         return [(self.texts(lg, "sort_" + s), s) for s in SORTS]
 
+    def title(self, p, lg):
+        """"تفاح #2" أو "تفاح #2 · جنب البير"."""
+        return plant_title(p, self.plant_label(p.species, lg), self.kinds(p.species))
+
+    def kinds(self, species):
+        return [self.plant_label(species, l) for l in ("ar", "en", "tr")]
+
+    def _order(self, plants, lg):
+        """المفضّلة أول، وبعدين حسب النوع ورقم النبتة."""
+        return sorted(plants, key=lambda p: (not p.is_favorite, self.plant_label(p.species, lg).lower(),
+                                             p.plant_no or 10 ** 6, p.name.lower()))
+
     def _plant_choices(self, lg):
-        return [(f"{'★ ' if p.is_favorite else ''}{p.name} · {self.plant_label(p.species, lg)}", p.plant_id)
-                for p in self.pd.plants.all()]
+        return [(f"{'★ ' if p.is_favorite else ''}{self.title(p, lg)}", p.plant_id)
+                for p in self._order(self.pd.plants.all(), lg)]
+
+    def counts_text(self, lg):
+        """كل نوع عنده نباتات: العدد والأرقام."""
+        counts = self.pd.plants.counts_by_species()
+        lines = [self.texts(lg, "plantCountsHint"), ""]
+        for sp in sorted(counts, key=lambda s: self.plant_label(s, lg)):
+            plants = self.pd.plants.of_species(sp)
+            nums = ", ".join(f"#{p.plant_no}" + ("" if is_auto_name(p, self.kinds(sp)) else f" {p.name}")
+                             for p in plants)
+            lines.append(f"- **{self.plant_label(sp, lg)}**: {counts[sp]} ({nums})")
+        return "\n".join(lines)
 
     def _type_choices(self, lg):
         return [(self.texts(lg, k), v) for v, k in REMINDER_KEY.items()]
@@ -263,7 +295,7 @@ class Garden:
             return self.gr.update(value=self._message_table(lg, f"⚠️ {tx(lg, 'dataError')}")), []
         q = (search or "").strip().lower()
         if q:
-            rows = [r for r in rows if q in " ".join([r["plant"].name, r["plant"].location or "", r["plant"].notes or "",
+            rows = [r for r in rows if q in " ".join([self.title(r["plant"], lg), r["plant"].location or "", r["plant"].notes or "",
                                                        self.plant_label(r["plant"].species, lg)]).lower()]
         if flt == "fav":
             rows = [r for r in rows if r["plant"].is_favorite]
@@ -274,13 +306,14 @@ class Garden:
         elif sort == "health":
             rows.sort(key=lambda r: (r["health"] is None, r["health"] if r["health"] is not None else 0))
         else:
-            rows.sort(key=lambda r: (not r["plant"].is_favorite, r["plant"].name.lower()))
+            order = {p.plant_id: i for i, p in enumerate(self._order([r["plant"] for r in rows], lg))}
+            rows.sort(key=lambda r: order[r["plant"].plant_id])
         state = {"healthy": "🟢", "sick": "🟠", "unknown": "⚪"}
         data = []
         for r in rows:
             p, prog, nxt = r["plant"], r["progress"], r["next"]
             data.append({
-                tx(lg, "plantName"): f"{'★ ' if p.is_favorite else ''}{p.name}",
+                tx(lg, "plantName"): f"{'★ ' if p.is_favorite else ''}{self.title(p, lg)}",
                 tx(lg, "colSpecies"): self.plant_label(p.species, lg),
                 tx(lg, "plantLocation"): p.location or "",
                 tx(lg, "colStatus"): f"{state[r['state']]} {tx(lg, 'state_' + r['state'])}",
@@ -324,6 +357,12 @@ class Garden:
         labels = {self.edit_acc: "editPlant", self.prog_acc: "progress", self.tr_acc: "treatmentPlans",
                   self.rem_acc: "reminders", self.scans_acc: "scans"}
         out.update({c: gr.update(label=tx(lg, k)) for c, k in labels.items()})
+        out.update({self.counts_acc: gr.update(label=f"🔢 {tx(lg, 'plantCounts')}"),
+                    self.counts_md: self.counts_text(lg),
+                    self.count_species: gr.update(choices=self._species_choices(lg), label=tx(lg, "colSpecies")),
+                    self.count_num: gr.update(label=tx(lg, "colCount")),
+                    self.count_btn: tx(lg, "save"),
+                    self.new_name: gr.update(label=tx(lg, "plantNickname"))})
         out.update({self.add_acc: gr.update(label=f"➕ {tx(lg, 'addPlant')}"),
                     self.table_acc: gr.update(label=f"🗂️ {tx(lg, 'plantsTable')}"),
                     self.np_acc: gr.update(label=f"➕ {tx(lg, 'newPlan')}")})
@@ -368,7 +407,7 @@ class Garden:
                 "warning" if latest.status == "uncertain" else "disease"
             status = (f'<span class="pd-chip pd-k-{k}">{ui_style.esc(status_label(tx, lg, latest.status))}</span> '
                       f'{ui_style.esc(self.class_label(latest.disease_name, lg))}')
-        rows = [f"<h3>{'★ ' if plant.is_favorite else ''}{ui_style.esc(plant.name)}</h3>",
+        rows = [f"<h3>{'★ ' if plant.is_favorite else ''}{ui_style.esc(self.title(plant, lg))}</h3>",
                 f"<div>🌱 {ui_style.esc(self.plant_label(plant.species, lg))}"
                 + (f" · 📍 {ui_style.esc(plant.location)}" if plant.location else "") + "</div>",
                 f"<div>{status}</div>" if status else "",
@@ -377,7 +416,8 @@ class Garden:
                 f"<div>📝 {ui_style.esc(plant.notes)}</div>" if plant.notes else ""]
         out[self.header] = f'<div dir="{"rtl" if lg == "ar" else "ltr"}" class="pd-card">{"".join(rows)}</div>'
         out[self.trend] = ""
-        out[self.name] = gr.update(value=plant.name, label=tx(lg, "plantName"))
+        out[self.name] = gr.update(value="" if is_auto_name(plant, self.kinds(plant.species)) else plant.name,
+                                   label=tx(lg, "plantNickname"))
         out[self.location] = gr.update(value=plant.location or "", label=tx(lg, "plantLocation"))
         out[self.notes] = gr.update(value=plant.notes or "", label=tx(lg, "plantNotes"))
         out[self.fav] = gr.update(value=plant.is_favorite, label=tx(lg, "favorite"))
@@ -495,7 +535,8 @@ class Garden:
                 self.tr_edit_acc, self.prog_add_acc, self.rem_add_acc, self.smart_box,
                 self.scans_acc, self.scans, self.note, self.prog_sel,
                 self.add_acc, self.table_acc, self.new_name, self.new_species, self.new_location, self.new_notes,
-                self.add_btn, self.search, self.filter, self.sort]
+                self.add_btn, self.search, self.filter, self.sort,
+                self.counts_acc, self.counts_md, self.count_species, self.count_num, self.count_btn]
 
     def wire(self, lang, tab, refresh_also=()):
         """refresh_also: [(fn(lang), outputs)] بيتحدّثوا بعد كل تعديل (الراس، السجل، لوحة الأرقام)."""
@@ -531,7 +572,8 @@ class Garden:
 
         # النباتات
         def add_plant(name, species, location, notes, lg):
-            name = (name or "").strip()
+            # الاسم اختياري: النبتة بتاخد رقم بنوعها (تفاح #3)
+            name = (name or "").strip() or (self.plant_label(species, lg) if species else "")
             if not name or not species:
                 return {**self.render(None, lg, f"⚠️ {tx(lg, 'plantNeedsNameSpecies')}"),
                         self.add_acc: gr.update(open=True)}
@@ -541,20 +583,38 @@ class Garden:
             except Exception as e:
                 print(f"⚠️ {e}")
                 return self.render(None, lg, f"⚠️ {tx(lg, 'dataError')}")
-            return {**self.render(p.plant_id, lg, f"✅ {tx(lg, 'plantAdded', p=name)}"),
+            return {**self.render(p.plant_id, lg, f"✅ {tx(lg, 'plantAdded', p=self.title(p, lg))}"),
                     self.new_name: "", self.new_location: "", self.new_notes: "", self.new_species: None,
                     self.add_acc: gr.update(open=False)}
 
         on(self.add_btn.click, add_plant, [self.new_name, self.new_species, self.new_location, self.new_notes, lang])
 
+        def set_count(species, n, pid, lg):
+            if not species:
+                return self.render(pid, lg, f"⚠️ {tx(lg, 'colSpecies')}")
+            n = max(0, min(99, int(n or 0)))
+
+            def body():
+                kept = pd.plants.set_count(species, n, self.plant_label(species, lg))
+                if kept:
+                    return f"⚠️ {tx(lg, 'countKept', p='، '.join(self.title(p, lg) for p in kept))}"
+                return f"✅ {self.plant_label(species, lg)}: {n}"
+            note = self._guarded(lg, body)
+            first = next(iter(pd.plants.of_species(species)), None)
+            return {**self.render(pid if pd.plants.get(pid or "") else (first.plant_id if first else None), lg, note),
+                    self.counts_acc: gr.update(open=True)}
+
+        on(self.count_btn.click, set_count, [self.count_species, self.count_num, self.plant, lang])
+        self.count_species.input(lambda sp: pd.plants.counts_by_species().get(sp, 0),
+                                 inputs=[self.count_species], outputs=[self.count_num])
+
         def save(pid, name, location, notes, fav, lg):
             name = (name or "").strip()
-            if not name:
-                return self.render(pid, lg, f"⚠️ {tx(lg, 'nameRequired')}")
 
             def body():
                 p = pd.plants.get(pid)
-                p.name, p.location, p.notes, p.is_favorite = name, (location or "").strip() or None, \
+                p.name = name or self.plant_label(p.species, lg)  # الاسم اختياري
+                p.location, p.notes, p.is_favorite = (location or "").strip() or None, \
                     (notes or "").strip() or None, bool(fav)
                 pd.plants.update(p)
                 return f"✅ {tx(lg, 'save')}"

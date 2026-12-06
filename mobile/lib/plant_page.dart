@@ -11,6 +11,7 @@ import 'app_services.dart';
 import 'data/database.dart';
 import 'history_page.dart';
 import 'plant_actions.dart';
+import 'plant_names.dart';
 import 'reminders_page.dart';
 import 'strings.dart';
 import 'theme.dart';
@@ -152,7 +153,7 @@ class _PlantPageState extends State<PlantPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(plant.name),
+        title: Text(PlantNames.title(plant, widget.lang)),
         actions: [
           IconButton(
             icon: Icon(plant.isFavorite ? Icons.star : Icons.star_border),

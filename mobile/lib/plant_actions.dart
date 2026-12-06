@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'classifier.dart';
 import 'data/database.dart';
 import 'disease_info.dart';
+import 'plant_names.dart';
 import 'strings.dart';
 import 'treatments.dart';
 
@@ -83,7 +84,8 @@ void addScanToProgress(BuildContext context, PlantDoctorDb data, Scan scan, Stri
 
 /// نافذة الاسم والمكان والملاحظات. بترجع النبتة بعد الحفظ، أو null.
 Future<Plant?> editPlantSheet(BuildContext context, {required PlantDoctorDb data, required Plant plant, required String lang}) {
-  final name = TextEditingController(text: plant.name);
+  // الاسم اختياري: النبتة إلها رقم (تفاح #2)، والاسم بس للتمييز (مثلاً "جنب البير")
+  final name = TextEditingController(text: PlantNames.nickname(plant) ?? '');
   final location = TextEditingController(text: plant.location ?? '');
   final notes = TextEditingController(text: plant.notes ?? '');
   final formKey = GlobalKey<FormState>();
@@ -104,8 +106,10 @@ Future<Plant?> editPlantSheet(BuildContext context, {required PlantDoctorDb data
             TextFormField(
               controller: name,
               maxLength: 80,
-              decoration: InputDecoration(labelText: tr(lang, 'plantName')),
-              validator: (v) => (v ?? '').trim().isEmpty ? tr(lang, 'nameRequired') : null,
+              decoration: InputDecoration(
+                labelText: tr(lang, 'plantNickname'),
+                prefixText: plant.number == null ? null : '${PlantNames.kind(plant.species, lang)} #${plant.number}  ',
+              ),
             ),
             TextFormField(controller: location, maxLength: 120, decoration: InputDecoration(labelText: tr(lang, 'plantLocation'))),
             TextFormField(
@@ -123,7 +127,7 @@ Future<Plant?> editPlantSheet(BuildContext context, {required PlantDoctorDb data
                   if (!formKey.currentState!.validate()) return;
                   String? opt(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
                   plant
-                    ..name = name.text.trim()
+                    ..name = name.text.trim().isEmpty ? PlantNames.kind(plant.species, lang) : name.text.trim()
                     ..location = opt(location)
                     ..notes = opt(notes);
                   final saved = guardData(context, lang, () => data.plants.update(plant));
@@ -149,9 +153,13 @@ Future<Plant?> choosePlantSheet(
   required String newName,
   required String lang,
   String Function(String species)? speciesName,
+  String? title,
+  String? hint,
 }) {
-  final all = data.plants.all();
-  final options = [...all.where((p) => p.species == species), ...all.where((p) => p.species != species)];
+  final options = [
+    ...data.plants.ofSpecies(species),
+    ...data.plants.all().where((p) => p.species != species),
+  ];
   return showModalBottomSheet<Plant>(
     context: context,
     builder: (context) => SafeArea(
@@ -160,15 +168,19 @@ Future<Plant?> choosePlantSheet(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text(tr(lang, 'changePlant'), style: Theme.of(context).textTheme.titleLarge),
+            child: Text(title ?? tr(lang, 'changePlant'), style: Theme.of(context).textTheme.titleLarge),
           ),
+          if (hint != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(hint, style: Theme.of(context).textTheme.bodyMedium),
+            ),
           for (final p in options)
             ListTile(
               leading: Icon(p.id == currentId ? Icons.radio_button_checked : Icons.radio_button_off),
-              title: Text(p.name),
+              title: Text(PlantNames.title(p, lang)),
               subtitle: () {
-                final kind = p.species == species ? null : (speciesName?.call(p.species) ?? p.species.replaceAll('_', ' '));
-                final parts = [if (kind != null) kind, if (p.location != null) p.location!];
+                final parts = [if (p.location != null) p.location!];
                 return parts.isEmpty ? null : Text(parts.join(' · '));
               }(),
               onTap: () => Navigator.pop(context, p),

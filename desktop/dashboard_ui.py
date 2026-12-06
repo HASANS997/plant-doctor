@@ -6,6 +6,12 @@
 import pandas
 
 import reports
+
+NAME_OF = None  # (plant, lang) → "تفاح #2"، بتعبّيه app.py
+
+
+def _name(p, lg):
+    return NAME_OF(p, lg) if NAME_OF else p.name
 import ui_style
 from garden_ui import every_text
 from plant_data import insights
@@ -67,8 +73,8 @@ class Dashboard:
         self.report_note = gr.Markdown("")
 
     # ------------------------------------------------------------------ قراية
-    def _plants(self):
-        return [(p.name, p.plant_id) for p in self.pd.plants.all()]
+    def _plants(self, lg="en"):
+        return [(_name(p, lg), p.plant_id) for p in self.pd.plants.all()]
 
     def _recovery(self, plant_id, lg):
         series = insights.recovery_series(self.pd, plant_id) if plant_id else []
@@ -93,7 +99,7 @@ class Dashboard:
             return out
         counts = insights.state_counts(ov)
         health = insights.overall_health(ov)
-        due = insights.agenda(pd, 7)
+        due = insights.agenda(pd, 7, name_of=lambda p: _name(p, lg))
         overdue = sum(a["days_left"] < 0 for a in due)
         out[self.kpi] = ui_style.kpi_html(tx, lg, [
             ("statPlants", stats["total_plants"], "healthy"),
@@ -144,13 +150,13 @@ class Dashboard:
             label=tx(lg, "chartStates"), y_title=tx(lg, "colCount"),
             color_map={tx(lg, "state_healthy"): "#2E7D32", tx(lg, "state_sick"): "#E65100",
                        tx(lg, "state_unknown"): "#9E9E9E"})
-        names = {o["plant"].plant_id: o["plant"].name for o in ov}
+        names = {o["plant"].plant_id: _name(o["plant"], lg) for o in ov}
         plans = [t for t in pd.treatments.all() if t.is_active]
         out[self.treat] = gr.update(
             value=pandas.DataFrame({"plan": [f"{names.get(t.plant_id, '')} · {t.treatment_name}"[:40] for t in plans],
                                     "done": [insights.treatment_progress(pd, t)["pct"] for t in plans]}),
             label=tx(lg, "chartTreatments"), visible=bool(plans))
-        plants = self._plants()
+        plants = self._plants(lg)
         ids = [v for _, v in plants]
         rec_plant = rec_plant if rec_plant in ids else (ids[0] if ids else None)
         report_plant = report_plant if report_plant in ids else (ids[0] if ids else None)

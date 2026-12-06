@@ -267,10 +267,60 @@ class PlantRepository implements Repository<Plant> {
           Plant.fromRow(r),
       ];
 
+  /// النبتة بتاخد أول رقم بعد آخر رقم بنوعها إذا ما إلها رقم.
   @override
   Plant insert(Plant p) {
+    p.number ??= nextNumber(p.species);
     _pd.insertRow('plants', p.toRow());
     return p;
+  }
+
+  /// الرقم الجاي بهالنوع (أكبر رقم + 1).
+  int nextNumber(String species) =>
+      ((_pd.db.select('SELECT MAX(plant_no) n FROM plants WHERE species = ?', [species]).first['n'] as int?) ?? 0) + 1;
+
+  /// نباتات نوع واحد حسب رقمها.
+  List<Plant> ofSpecies(String species) => [
+        for (final r in _pd.db.select(
+            'SELECT * FROM plants WHERE species = ? ORDER BY plant_no IS NULL, plant_no, date_added, rowid', [species]))
+          Plant.fromRow(r),
+      ];
+
+  /// عدد كل نوع (للأنواع اللي إلها نباتات).
+  Map<String, int> countsBySpecies() => {
+        for (final r in _pd.db.select('SELECT species, COUNT(*) n FROM plants GROUP BY species'))
+          r['species'] as String: r['n'] as int,
+      };
+
+  /// نبتة فاضية (ما إلها فحوصات ولا علاج ولا تقدّم ولا تذكيرات)؟
+  bool isEmpty(String id) => _pd.db.select(
+        'SELECT (SELECT COUNT(*) FROM scans WHERE plant_id = ?1) + (SELECT COUNT(*) FROM treatments WHERE plant_id = ?1)'
+        ' + (SELECT COUNT(*) FROM plant_progress WHERE plant_id = ?1) + (SELECT COUNT(*) FROM reminders WHERE plant_id = ?1) n',
+        [id],
+      ).first['n'] == 0;
+
+  /// المزارع بيحدد قديش عنده من هالنوع: بنضيف نباتات بالأرقام الجاية، أو بنشيل آخر النباتات الفاضية.
+  /// بيرجّع النباتات اللي ما انشالت لأن فيها بيانات (لازم تنمسح من صفحتها إذا بدك).
+  List<Plant> setCount(String species, int count, {required String name}) {
+    final kept = <Plant>[];
+    _pd.transaction(() {
+      final have = ofSpecies(species);
+      for (var i = have.length; i < count; i++) {
+        insert(Plant(id: newId(), name: name, species: species, dateAdded: clockNow()));
+      }
+      // منشيل من الآخر (أكبر رقم)، الفاضية بس
+      var extra = have.length - count;
+      for (final p in have.reversed) {
+        if (extra <= 0) break;
+        if (isEmpty(p.id)) {
+          delete(p.id);
+        } else {
+          kept.add(p);
+        }
+        extra--;
+      }
+    });
+    return kept;
   }
 
   @override

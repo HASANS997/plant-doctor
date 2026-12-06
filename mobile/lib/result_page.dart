@@ -12,6 +12,7 @@ import 'classifier.dart';
 import 'data/database.dart';
 import 'diagnosis_widgets.dart';
 import 'plant_actions.dart';
+import 'plant_names.dart';
 import 'reminders_page.dart';
 import 'strings.dart';
 import 'theme.dart';
@@ -117,6 +118,13 @@ class _ResultPageState extends State<ResultPage> {
       if (previous == null) {
         final plant = data.plants.forSpecies(best.plantId, name: best.plantName(widget.lang));
         _sessionScan = data.scans.create(build: (path) => build(newId(), plant.id, path), jpeg: main.thumbnail);
+        // عند المزارع أكتر من نبتة من هالنوع (تفاح #1، #2، #3): منسأله أي وحدة هي
+        if (!_askedWhich && data.plants.ofSpecies(best.plantId).length > 1) {
+          _askedWhich = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _changePlant(ask: true);
+          });
+        }
       } else {
         _sessionScan = data.scans.replace(previous, (path) => build(previous.id, previous.plantId, path), main.thumbnail);
       }
@@ -126,7 +134,9 @@ class _ResultPageState extends State<ResultPage> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _changePlant() async {
+  bool _askedWhich = false; // سألنا "أي نبتة هاي؟" مرة بهالفحص
+
+  Future<void> _changePlant({bool ask = false}) async {
     final data = widget.services.data;
     final s = _sessionScan == null ? null : data?.scans.get(_sessionScan!.id);
     if (data == null || s == null) return;
@@ -137,7 +147,9 @@ class _ResultPageState extends State<ResultPage> {
         currentId: s.plantId,
         newName: best.plantName(widget.lang),
         lang: widget.lang,
-        speciesName: (sp) => widget.services.plantName(sp, widget.lang));
+        speciesName: (sp) => widget.services.plantName(sp, widget.lang),
+        title: ask ? t('whichPlantOf').replaceAll('{s}', PlantNames.kind(best.plantId, widget.lang)) : null,
+        hint: ask ? t('whichPlantHint') : null);
     if (p == null || !mounted) return;
     guardData(context, widget.lang, () => _sessionScan = data.scans.update(s..plantId = p.id));
     setState(() {});
@@ -378,7 +390,7 @@ class _ResultPageState extends State<ResultPage> {
                     children: [
                       ActionChip(
                         avatar: const Icon(Icons.local_florist_outlined, size: 18),
-                        label: Text(t('savedToPlant').replaceAll('{p}', data.plants.get(session.plantId)?.name ?? '')),
+                        label: Text(t('savedToPlant').replaceAll('{p}', widget.services.plantLabel(session.plantId, widget.lang))),
                         onPressed: _changePlant,
                       ),
                       if (!best.healthy && session.status != ScanStatus.uncertain && !hasActiveTreatment(data, session))

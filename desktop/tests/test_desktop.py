@@ -259,7 +259,7 @@ class HistoryFilterTest(Base):
         plants, diseases, sel = app.filter_choices(self.pd, every, t1.plant_id, "en", tx)
         labels = dict((v, l) for l, v in plants)
         self.assertIn("(4)", labels[app.ALL])
-        self.assertIn("Tomato 1", labels[t1.plant_id])
+        self.assertIn("Tomato #1", labels[t1.plant_id])
         self.assertIn("(3)", labels[t1.plant_id])
         self.assertIn("(1)", labels[t2.plant_id])
         self.assertEqual(sel, t1.plant_id)
@@ -270,6 +270,25 @@ class HistoryFilterTest(Base):
         self.assertEqual(len(app.filter_scans(every, app.ALL, "Tomato___Late_blight")), 1)
         # نبتة انمسحت فحوصاتها: الفلتر بيرجع للكل
         self.assertEqual(app.filter_choices(self.pd, every, "missing", "en", tx)[2], app.ALL)
+
+
+class PlantNumberTest(Base):
+    """كل نبتة إلها رقم بنوعها (تفاح #1، #2...)، والمزارع بيحدد قديش عنده من كل نوع."""
+
+    def test_numbers_titles_and_counts(self):
+        from plant_data.entities import plant_title
+        a1 = add_plant(self.pd, "Apple")
+        a2 = add_plant(self.pd, "Apple", name="By the well")
+        self.assertEqual((a1.plant_no, a2.plant_no, add_plant(self.pd, "Tomato").plant_no), (1, 2, 1))
+        self.assertEqual(plant_title(a1, "Apple", ("تفاح", "Apple", "Elma")), "Apple #1")
+        self.assertEqual(plant_title(a2, "تفاح", ("تفاح", "Apple", "Elma")), "تفاح #2 · By the well")
+        self.assertEqual(self.pd.plants.set_count("Apple", 4, "Apple"), [])
+        self.assertEqual([p.plant_no for p in self.pd.plants.of_species("Apple")], [1, 2, 3, 4])
+        add_scan(self.pd, self.pd.plants.of_species("Apple")[3], "Apple___healthy")
+        kept = self.pd.plants.set_count("Apple", 2, "Apple")
+        self.assertEqual([p.plant_no for p in kept], [4])
+        self.assertEqual([p.plant_no for p in self.pd.plants.of_species("Apple")], [1, 2, 4])
+        self.assertEqual(self.pd.plants.counts_by_species(), {"Apple": 3, "Tomato": 1})
 
 
 class ReportTest(Base):

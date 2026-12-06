@@ -16,6 +16,7 @@ import 'disease_info.dart';
 import 'garden_page.dart';
 import 'history_page.dart';
 import 'native.dart';
+import 'plant_names.dart';
 import 'plant_page.dart';
 import 'reminders.dart';
 import 'reminders_page.dart';
@@ -115,6 +116,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     try {
       classifier = await Classifier.load();
       info = await DiseaseInfoBook.load();
+      PlantNames.register(classifier.classes); // أسماء الأنواع لعناوين النباتات (تفاح #2)
     } catch (e) {
       debugPrint('Model load failed: $e');
       if (mounted) setState(() => _modelFailed = true);

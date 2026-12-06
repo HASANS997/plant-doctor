@@ -32,8 +32,8 @@ def due_today(pd, when=None):
             if r.is_enabled and -OVERDUE_DAYS < r.days_left(when) <= 0]
 
 
-def message(pd, texts, lang, items):
-    """(العنوان، النص) للإشعار."""
+def message(pd, texts, lang, items, name_of=None):
+    """(العنوان، النص) للإشعار. name_of(plant, lang): اسم النبتة اللي بيبيّن (تفاح #2)."""
     title = (texts(lang, "notifTitleOne") if len(items) == 1
              else texts(lang, "notifTitle").replace("{n}", str(len(items))))
     lines = []
@@ -41,7 +41,7 @@ def message(pd, texts, lang, items):
         plant = pd.plants.get(r.plant_id) if r.plant_id else None
         parts = (["⚠️"] if r.days_left() < 0 else []) + [texts(lang, REMINDER_KEY.get(r.reminder_type, "reminders"))]
         if plant:
-            parts.append(f"· {plant.name}")
+            parts.append(f"· {name_of(plant, lang) if name_of else plant.name}")
         lines.append(" ".join(parts))
     return title, "\n".join(lines)
 
@@ -73,8 +73,9 @@ def windows_toast(title, body):
 
 
 class Notifier:
-    def __init__(self, pd, texts, lang="en", show=windows_toast):
+    def __init__(self, pd, texts, lang="en", show=windows_toast, name_of=None):
         self.pd = pd
+        self.name_of = name_of
         self.texts = texts
         self.lang = lang
         self.show = show
@@ -126,7 +127,7 @@ class Notifier:
                 return False
             if not items:
                 return False
-            title, body = message(self.pd, self.texts, self.lang, items)
+            title, body = message(self.pd, self.texts, self.lang, items, self.name_of)
             if not self.show(title, body):
                 return False
             self.settings["last_day"] = day

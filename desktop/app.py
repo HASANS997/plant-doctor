@@ -52,7 +52,7 @@ import dashboard_ui  # لوحة الكمبيوتر: الأرقام، جدول ا
 import ui_style   # شكل الموبايل: الثيم والبطاقات
 import notify     # إشعارات ويندوز لتذكيرات العناية (زر الجرس)
 from plant_data import PlantDoctorDb, Scan
-from plant_data.entities import fit_to_species, species_of
+from plant_data.entities import fit_to_species, plant_title, species_of
 from plant_data.cloud_sync import SyncService
 from plant_data.legacy import import_legacy
 
@@ -815,6 +815,11 @@ def plant_label(species, lang):
     return PLANTS[species][LANG_INDEX[lang]] if species in PLANTS else species.replace("_", " ").replace(",", "")
 
 
+def ptitle(p, lang):
+    """اسم النبتة اللي بيبيّن: "تفاح #2" أو "تفاح #2 · جنب البير"."""
+    return plant_title(p, plant_label(p.species, lang), PLANTS.get(p.species, ()))
+
+
 def species_note(scan, plant, lang, texts):
     """تنبيه إذا نتيجة الفحص انعدّلت حسب نوع النبتة، أو إذا ولا تخمين من نوعها (plant_data.fit_to_species)."""
     if plant is None or texts is None or not scan.looks_like_leaf:
@@ -912,11 +917,9 @@ def filter_choices(pd, scans, plant, lang, tx):
     for s in scans:
         counts[s.plant_id or NO_PLANT] = counts.get(s.plant_id or NO_PLANT, 0) + 1
     plants = [(f"{tx(lang, 'filterAll')} ({len(scans)})", ALL)]
-    for p in pd.plants.all():
+    for p in sorted(pd.plants.all(), key=lambda p: (plant_label(p.species, lang).lower(), p.plant_no or 10 ** 6)):
         if p.plant_id in counts:
-            kind = plant_label(p.species, lang)
-            name = p.name if kind.lower() in p.name.lower() else f"{p.name} · {kind}"
-            plants.append((f"🪴 {name} ({counts[p.plant_id]})", p.plant_id))
+            plants.append((f"🪴 {ptitle(p, lang)} ({counts[p.plant_id]})", p.plant_id))
     if NO_PLANT in counts:
         plants.append((f"{tx(lang, 'filterNoPlant')} ({counts[NO_PLANT]})", NO_PLANT))
     if plant not in {v for _, v in plants}:
@@ -1272,17 +1275,21 @@ def build_demo(analyze, pd, info=None, start="en", device="", gradcam=None, text
             # كل النباتات (نفس نوع الموديل أول): إذا الموديل غلط بالنوع، بتقدر تنقل الفحص للنبتة الصح،
             # والنتيجة بتتعدّل لحالها حسب نوعها (plant_data.fit_to_species)
             top_species = species_of(scan.model_top[0])
-            ordered = sorted(pd.plants.all(), key=lambda p: p.species != top_species)
-            def choice_name(p):
-                kind = plant_label(p.species, lg)
-                return p.name if p.species == top_species or kind.lower() in p.name.lower() else f"{p.name} ({kind})"
-            choices = [(choice_name(p), p.plant_id) for p in ordered] + [(f"＋ {tx(lg, 'newPlant')}", "__new__")]
+            # نفس النوع أول وبالرقم (تفاح #1، #2، #3)، وبعدين الباقي
+            ordered = sorted(pd.plants.all(), key=lambda p: (p.species != top_species, plant_label(p.species, lg).lower(),
+                                                              p.plant_no or 10 ** 6))
+            choices = [(ptitle(p, lg), p.plant_id) for p in ordered] + [(f"＋ {tx(lg, 'newPlant')}", "__new__")]
             sick = not scan.disease_name.endswith("___healthy") and scan.status != "uncertain"
             can_treat = sick and not any(t.is_active for t in pd.treatments.for_scan(scan.scan_id))
             warn = species_note(scan, plant, lg, texts)
-            return (wrap_dir(warn, lg) + "\n\n" + record_md(scan, lg, info, plant.name if plant else None, texts)
-                    if warn else record_md(scan, lg, info, plant.name if plant else None, texts),
-                    gr.update(choices=choices, value=scan.plant_id, visible=True, label=tx(lg, "changePlant")),
+            pname = ptitle(plant, lg) if plant else None
+            # عند المزارع أكتر من نبتة من هالنوع: منذكّره يختار أي وحدة (تفاح #1، #2...)
+            several = plant is not None and len(pd.plants.of_species(plant.species)) > 1
+            label = (tx(lg, "whichPlantOf", s=plant_label(plant.species, lg)) if several else tx(lg, "changePlant"))
+            return (wrap_dir(warn, lg) + "\n\n" + record_md(scan, lg, info, pname, texts)
+                    if warn else record_md(scan, lg, info, pname, texts),
+                    gr.update(choices=choices, value=scan.plant_id, visible=True, label=label,
+                              info=tx(lg, "whichPlantHint") if several else None),
                     gr.update(value=tx(lg, "startTreatment"), visible=can_treat),
                     gr.update(value=tx(lg, "addToProgress"), visible=True),
                     note,
@@ -1313,7 +1320,7 @@ def build_demo(analyze, pd, info=None, start="en", device="", gradcam=None, text
                 scan.plant_id = value
                 pd.scans.update(scan)
                 plant = pd.plants.get(value)
-                note = f"✅ {tx(lg, 'savedToPlant', p=plant.name)}"
+                note = f"✅ {tx(lg, 'savedToPlant', p=ptitle(plant, lg))}"
             except Exception as e:
                 print(f"⚠️ {e}")
                 note = f"⚠️ {tx(lg, 'dataError')}"
@@ -1697,8 +1704,9 @@ def main():
     analyze = make_analyzer(model, class_names, img_size, info=info, device=device, predictor=predictor, leaf=leaf)
     texts = ui_style.PhoneTexts(args.texts)
     # إشعارات ويندوز لتذكيرات العناية (زر الجرس)
-    notifier = notify.Notifier(pd, texts, lang=args.lang)
+    notifier = notify.Notifier(pd, texts, lang=args.lang, name_of=ptitle)
     notifier.start()
+    dashboard_ui.NAME_OF = ptitle  # "تفاح #2" بلوحة الأرقام
     demo = build_demo(analyze, pd, info=info, start=args.lang, device=device, gradcam=gradcam, texts=texts, sync=sync,
                       notifier=notifier)
     try:

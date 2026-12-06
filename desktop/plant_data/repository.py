@@ -294,6 +294,50 @@ class PlantRepository(Repository):
             self.pd.execute("DELETE FROM plants WHERE plant_id = ?", (id_,))
             self.pd.images.delete_unreferenced(paths)
 
+    def insert(self, e):
+        """النبتة بتاخد أول رقم بعد آخر رقم بنوعها إذا ما إلها رقم."""
+        with self.pd.transaction():
+            if e.plant_no is None:
+                e.plant_no = self.next_number(e.species)
+            return super().insert(e)
+
+    def next_number(self, species):
+        return (self.pd.select("SELECT MAX(plant_no) n FROM plants WHERE species = ?", (species,))[0]["n"] or 0) + 1
+
+    def of_species(self, species):
+        """نباتات نوع واحد حسب رقمها."""
+        return [Plant.from_row(r) for r in self.pd.select(
+            "SELECT * FROM plants WHERE species = ? ORDER BY plant_no IS NULL, plant_no, date_added, rowid", (species,))]
+
+    def counts_by_species(self):
+        return {r["species"]: r["n"] for r in self.pd.select("SELECT species, COUNT(*) n FROM plants GROUP BY species")}
+
+    def is_empty(self, id_):
+        """ما إلها فحوصات ولا علاج ولا تقدّم ولا تذكيرات؟"""
+        return self.pd.select(
+            "SELECT (SELECT COUNT(*) FROM scans WHERE plant_id = :p) + (SELECT COUNT(*) FROM treatments WHERE plant_id = :p)"
+            " + (SELECT COUNT(*) FROM plant_progress WHERE plant_id = :p) + (SELECT COUNT(*) FROM reminders WHERE plant_id = :p) n",
+            {"p": id_})[0]["n"] == 0
+
+    def set_count(self, species, count, name):
+        """المزارع بيحدد قديش عنده من هالنوع: منضيف بالأرقام الجاية، أو منشيل آخر النباتات الفاضية بس.
+        بيرجّع النباتات اللي ضلّت لأن فيها بيانات."""
+        kept = []
+        with self.pd.transaction():
+            have = self.of_species(species)
+            for _ in range(len(have), count):
+                self.insert(Plant(name=name, species=species))
+            extra = len(have) - count
+            for p in reversed(have):
+                if extra <= 0:
+                    break
+                if self.is_empty(p.plant_id):
+                    self.delete(p.plant_id)
+                else:
+                    kept.append(p)
+                extra -= 1
+        return kept
+
     def latest_of_species(self, species):
         rows = self.pd.select(
             "SELECT p.* FROM plants p LEFT JOIN scans s ON s.plant_id = p.plant_id AND s.deleted_at IS NULL"

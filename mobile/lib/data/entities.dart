@@ -80,6 +80,7 @@ class Plant {
     required this.name,
     required this.species,
     required this.dateAdded,
+    this.number,
     this.imagePath,
     this.location,
     this.notes,
@@ -91,6 +92,7 @@ class Plant {
         id: r['plant_id']! as String,
         name: r['name']! as String,
         species: r['species']! as String,
+        number: r['plant_no'] as int?,
         imagePath: r['image_path'] as String?,
         location: r['location'] as String?,
         dateAdded: parseTs(r['date_added']! as String),
@@ -102,6 +104,9 @@ class Plant {
   final String id;
   String name;
   final String species;
+
+  /// رقم النبتة جوا نوعها (تفاح #1، تفاح #2...). بينعطى لحاله وقت الإضافة.
+  int? number;
   String? imagePath;
   String? location;
   final DateTime dateAdded;
@@ -113,6 +118,7 @@ class Plant {
         'plant_id': id,
         'name': name,
         'species': species,
+        'plant_no': number,
         'image_path': imagePath,
         'location': location,
         'date_added': ts(dateAdded),

@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'app_services.dart';
 import 'data/database.dart';
 import 'history_page.dart';
+import 'plant_counts_page.dart';
+import 'plant_names.dart';
 import 'plant_page.dart';
 import 'reminders_page.dart';
 import 'strings.dart';
@@ -21,8 +23,14 @@ extension GardenStatus on GardenPlant {
       : (latest!.status == ScanStatus.healthy || latest!.status == ScanStatus.resolved);
 }
 
-List<GardenPlant> gardenFrom(PlantDoctorDb data) => [
-      for (final p in data.plants.all())
+/// المفضّلة أول، وبعدين حسب النوع ورقم النبتة (تفاح #1، تفاح #2...) لتلاقي النبتة اللي ببالك بسهولة.
+List<GardenPlant> gardenFrom(PlantDoctorDb data, [String lang = 'en']) => [
+      for (final p in data.plants.all()
+        ..sort((a, b) {
+          if (a.isFavorite != b.isFavorite) return a.isFavorite ? -1 : 1;
+          final k = PlantNames.kind(a.species, lang).compareTo(PlantNames.kind(b.species, lang));
+          return k != 0 ? k : (a.number ?? 1 << 20).compareTo(b.number ?? 1 << 20);
+        }))
         () {
           final scans = data.scans.forPlant(p.id);
           final sure = scans.where((s) => s.status != ScanStatus.uncertain);
@@ -51,15 +59,33 @@ class _GardenPageState extends State<GardenPage> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _openCounts() async {
+    final data = widget.services.data;
+    if (data == null) return;
+    await Navigator.push(
+        context, MaterialPageRoute<void>(builder: (_) => PlantCountsPage(data: data, lang: widget.lang)));
+    if (mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final data = widget.services.data;
-    final plants = data == null ? <GardenPlant>[] : gardenFrom(data);
+    final plants = data == null ? <GardenPlant>[] : gardenFrom(data, widget.lang);
 
     return Scaffold(
-      appBar: AppBar(title: Text(t('myGarden'))),
+      appBar: AppBar(
+        title: Text(t('myGarden')),
+        actions: [
+          if (data != null)
+            IconButton(
+              icon: const Icon(Icons.format_list_numbered),
+              tooltip: t('plantCounts'),
+              onPressed: _openCounts,
+            ),
+        ],
+      ),
       body: plants.isEmpty
           ? Center(
               child: Padding(
@@ -70,6 +96,14 @@ class _GardenPageState extends State<GardenPage> {
                     Icon(Icons.local_florist_outlined, size: 64, color: scheme.primary),
                     const SizedBox(height: 12),
                     Text(t('gardenEmpty'), textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant)),
+                    if (data != null) ...[
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        onPressed: _openCounts,
+                        icon: const Icon(Icons.format_list_numbered),
+                        label: Text(t('plantCounts')),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -129,7 +163,7 @@ class _GardenPageState extends State<GardenPage> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(p.plant.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleSmall),
+                                    Text(PlantNames.title(p.plant, widget.lang), maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleSmall),
                                     Text(
                                       t('scansCount').replaceAll('{n}', '${p.scans}'),
                                       style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),

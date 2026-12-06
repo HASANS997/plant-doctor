@@ -133,6 +133,7 @@ class Plant:
     notes: str = None
     is_favorite: bool = False
     updated_at: datetime = field(default_factory=now)
+    plant_no: int = None  # رقم النبتة جوا نوعها (تفاح #1، تفاح #2...)، بينعطى لحاله وقت الإضافة
 
     TABLE = "plants"
 
@@ -140,10 +141,12 @@ class Plant:
     def from_row(cls, r):
         return cls(plant_id=r["plant_id"], name=r["name"], species=r["species"], image_path=r["image_path"],
                    location=r["location"], date_added=parse_ts(r["date_added"]), notes=r["notes"],
-                   is_favorite=bool(r["is_favorite"]), updated_at=parse_ts(r["updated_at"]))
+                   is_favorite=bool(r["is_favorite"]), updated_at=parse_ts(r["updated_at"]),
+                   plant_no=r["plant_no"] if "plant_no" in r.keys() else None)
 
     def to_row(self):
-        return {"plant_id": self.plant_id, "name": self.name, "species": self.species, "image_path": self.image_path,
+        return {"plant_id": self.plant_id, "name": self.name, "species": self.species, "plant_no": self.plant_no,
+                "image_path": self.image_path,
                 "location": self.location, "date_added": ts(self.date_added), "notes": self.notes,
                 "is_favorite": _b(self.is_favorite), "updated_at": ts(self.updated_at)}
 
@@ -369,3 +372,19 @@ ENTITY_CLASSES = (Plant, Scan, Treatment, TreatmentTask, PlantProgress, Reminder
 __all__ = ["new_id", "now", "set_clock", "ts", "parse_ts", "date_only", "is_healthy_class", "species_of", "health_score_of",
            "severity_of", "status_for", "every_days_rule", "interval_days", "Plant", "Scan", "Treatment",
            "TreatmentTask", "PlantProgress", "Reminder", "ENTITY_CLASSES", "timedelta", "date"]
+
+
+# ------------------------------------------------------------------ اسم النبتة اللي بيبيّن
+def is_auto_name(plant, kinds=()):
+    """الاسم أوتوماتيكي (اسم النوع بأي لغة، أو "النوع 2")، يعني المزارع ما سمّاها. kinds: اسم النوع بكل اللغات."""
+    n = (plant.name or "").strip().lower()
+    for k in {*(k.lower() for k in kinds if k), plant.species.lower(), plant.species.replace("_", " ").lower()}:
+        if n == k or re.fullmatch(re.escape(k) + r" *#?[0-9]+", n):
+            return True
+    return False
+
+
+def plant_title(plant, kind, kinds=()):
+    """"تفاح #2" أو "تفاح #2 · جنب البير". kind: اسم النوع بلغة الشاشة، kinds: بكل اللغات."""
+    base = f"{kind} #{plant.plant_no}" if plant.plant_no else kind
+    return base if is_auto_name(plant, kinds or (kind,)) else f"{base} · {plant.name}"

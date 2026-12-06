@@ -10,6 +10,7 @@ import 'data/database.dart';
 import 'diagnosis_widgets.dart';
 import 'disease_info.dart';
 import 'plant_actions.dart';
+import 'plant_names.dart';
 import 'strings.dart';
 import 'widgets.dart';
 
@@ -157,9 +158,7 @@ class _HistoryPageState extends State<HistoryPage> {
     final scans = filterScans(ofPlant, disease: _disease);
     String plantLabel(String id) {
       final p = _data.plants.get(id);
-      if (p == null) return '?';
-      final kind = widget.classes.where((c) => c.plantId == p.species).firstOrNull?.plantName(widget.lang) ?? p.species;
-      return p.name.toLowerCase().contains(kind.toLowerCase()) ? p.name : '${p.name} · $kind';
+      return p == null ? '?' : PlantNames.title(p, widget.lang);
     }
 
     return Scaffold(
@@ -325,7 +324,7 @@ class _HistoryPageState extends State<HistoryPage> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${plant != null ? '${plant.name} · ' : ''}${formatTime(s.scanDate)}',
+                          '${plant != null ? '${PlantNames.title(plant, widget.lang)} · ' : ''}${formatTime(s.scanDate)}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
@@ -491,7 +490,7 @@ class _ScanDetailPageState extends State<ScanDetailPage> {
                   onPressed: () => _rescan(scan),
                 ),
               if (plant != null)
-                Chip(avatar: const Icon(Icons.local_florist_outlined, size: 18), label: Text(plant.name)),
+                Chip(avatar: const Icon(Icons.local_florist_outlined, size: 18), label: Text(PlantNames.title(plant, lang))),
               Chip(label: Text(t(scanStatusKey[scan.status]!))),
               if (scan.thermalImagePath != null)
                 FilterChip(

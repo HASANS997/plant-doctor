@@ -1,6 +1,6 @@
 {
   "_comment": "Shared data model of Plant Doctor (phone app + PC app). This file is the source of truth: the phone reads it from assets/db/, the PC gets a copy from sync_phone_texts.py. Both apps validate records with it, and their tests check that the SQL migrations create exactly these columns. Types: uuid (TEXT, lowercase RFC 4122), text, int, real, bool (INTEGER 0/1), timestamp (TEXT, UTC ISO 8601 with milliseconds and Z, e.g. 2026-10-31T14:03:22.123Z), path (TEXT, relative to the data folder with / separators, e.g. images/<uuid>.jpg).",
-  "schema_version": 2,
+  "schema_version": 3,
   "timestamp_format": "yyyy-MM-ddTHH:mm:ss.SSSZ",
   "undo_seconds": 5,
   "entities": {
@@ -10,6 +10,7 @@
         "plant_id": {"type": "uuid", "required": true},
         "name": {"type": "text", "required": true, "min_length": 1, "max_length": 80},
         "species": {"type": "text", "required": true, "min_length": 1, "max_length": 80},
+        "plant_no": {"type": "int", "min": 1},
         "image_path": {"type": "path"},
         "location": {"type": "text", "max_length": 120},
         "date_added": {"type": "timestamp", "required": true},

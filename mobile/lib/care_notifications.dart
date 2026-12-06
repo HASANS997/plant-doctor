@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 
 import 'data/database.dart';
 import 'native.dart';
+import 'plant_names.dart';
 import 'reminders.dart';
 import 'strings.dart';
 
@@ -85,7 +86,7 @@ class CareNotifications {
               [
                 if (r.daysLeft(n.day) < 0) '⚠️',
                 tr(lang, reminderTypeKey[r.type]!),
-                if (r.plantId != null && data.plants.get(r.plantId!) != null) '· ${data.plants.get(r.plantId!)!.name}',
+                if (r.plantId != null && data.plants.get(r.plantId!) != null) '· ${PlantNames.title(data.plants.get(r.plantId!)!, lang)}',
               ].join(' '),
           ].join('\n'),
         });

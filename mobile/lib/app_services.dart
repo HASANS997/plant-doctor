@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'classifier.dart';
 import 'data/database.dart';
 import 'disease_info.dart';
+import 'plant_names.dart';
 import 'strings.dart';
 import 'sync_service.dart';
 
@@ -35,6 +36,8 @@ class AppServices {
   }
 
   /// اسم النبتة اللي سمّاها المستخدم، أو "أي نبتة".
-  String plantLabel(String? plantId, String lang) =>
-      (plantId == null ? null : data?.plants.get(plantId)?.name) ?? tr(lang, 'otherPlant');
+  String plantLabel(String? plantId, String lang) {
+    final p = plantId == null ? null : data?.plants.get(plantId);
+    return p == null ? tr(lang, 'otherPlant') : PlantNames.title(p, lang);
+  }
 }

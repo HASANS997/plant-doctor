@@ -14,7 +14,11 @@ const entitiesAsset = 'assets/db/entities.json';
 const statsQueriesAsset = 'assets/db/stats_queries.json';
 
 /// بالترتيب. لما تضيف migration جديدة، ضيفها هون وبـ pubspec (الاختبار بيتأكد إنو القائمة كاملة).
-const migrationAssets = ['assets/db/migrations/001_init.sql', 'assets/db/migrations/002_sync.sql'];
+const migrationAssets = [
+  'assets/db/migrations/001_init.sql',
+  'assets/db/migrations/002_sync.sql',
+  'assets/db/migrations/003_plant_no.sql',
+];
 
 Future<SchemaSpec> loadSchemaSpec(AssetBundle bundle) async =>
     SchemaSpec.parse(await bundle.loadString(entitiesAsset), await bundle.loadString(statsQueriesAsset));
