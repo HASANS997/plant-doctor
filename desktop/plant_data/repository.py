@@ -10,7 +10,7 @@ import time
 from contextlib import contextmanager
 from datetime import timedelta
 
-from .entities import (Plant, PlantProgress, Reminder, Scan, Treatment, TreatmentTask, apply_plant_species, date_only,
+from .entities import (FarmProfile, Plant, PlantProgress, Reminder, Scan, Treatment, TreatmentTask, apply_plant_species, date_only,
                        now, ts)
 from .schema import SchemaSpec, check_row, load_migrations, migrate
 
@@ -76,6 +76,7 @@ class PlantDoctorDb:
         self.spec = spec
         self.lock = threading.RLock()  # Gradio بيشغّل الطلبات بأكتر من thread
         self.images = ImageStore(self)
+        self.farm = FarmRepository(self)
         self.plants = PlantRepository(self)
         self.scans = ScanRepository(self)
         self.treatments = TreatmentRepository(self)
@@ -281,7 +282,7 @@ class PlantRepository(Repository):
         """المفضّلة أول، وبعدين حسب آخر فحص."""
         return [Plant.from_row(r) for r in self.pd.select(
             "SELECT p.* FROM plants p LEFT JOIN (SELECT plant_id, MAX(scan_date) d FROM scans"
-            " WHERE deleted_at IS NULL GROUP BY plant_id) s ON s.plant_id = p.plant_id"
+            " WHERE deleted_at IS NULL GROUP BY plant_id) s ON s.plant_id = p.plant_id WHERE p.archived_at IS NULL"
             " ORDER BY p.is_favorite DESC, COALESCE(s.d, p.date_added) DESC, p.name")]
 
     def delete(self, id_):
@@ -302,15 +303,15 @@ class PlantRepository(Repository):
             return super().insert(e)
 
     def next_number(self, species):
-        return (self.pd.select("SELECT MAX(plant_no) n FROM plants WHERE species = ?", (species,))[0]["n"] or 0) + 1
+        return (self.pd.select("SELECT MAX(plant_no) n FROM plants WHERE species = ? AND archived_at IS NULL", (species,))[0]["n"] or 0) + 1
 
     def of_species(self, species):
         """نباتات نوع واحد حسب رقمها."""
         return [Plant.from_row(r) for r in self.pd.select(
-            "SELECT * FROM plants WHERE species = ? ORDER BY plant_no IS NULL, plant_no, date_added, rowid", (species,))]
+            "SELECT * FROM plants WHERE species = ? AND archived_at IS NULL ORDER BY plant_no IS NULL, plant_no, date_added, rowid", (species,))]
 
     def counts_by_species(self):
-        return {r["species"]: r["n"] for r in self.pd.select("SELECT species, COUNT(*) n FROM plants GROUP BY species")}
+        return {r["species"]: r["n"] for r in self.pd.select("SELECT species, COUNT(*) n FROM plants WHERE archived_at IS NULL GROUP BY species")}
 
     def is_empty(self, id_):
         """ما إلها فحوصات ولا علاج ولا تقدّم ولا تذكيرات؟"""
@@ -341,9 +342,29 @@ class PlantRepository(Repository):
     def latest_of_species(self, species):
         rows = self.pd.select(
             "SELECT p.* FROM plants p LEFT JOIN scans s ON s.plant_id = p.plant_id AND s.deleted_at IS NULL"
-            " WHERE p.species = ? GROUP BY p.plant_id ORDER BY COALESCE(MAX(s.scan_date), p.date_added) DESC, p.rowid DESC LIMIT 1",
+            " WHERE p.species = ? AND p.archived_at IS NULL GROUP BY p.plant_id ORDER BY COALESCE(MAX(s.scan_date), p.date_added) DESC, p.rowid DESC LIMIT 1",
             (species,))
         return Plant.from_row(rows[0]) if rows else None
+
+    def archived(self):
+        """نباتات الأرشيف (من قبل ما تتجهّز المزرعة)."""
+        return [Plant.from_row(r) for r in self.pd.select(
+            "SELECT * FROM plants WHERE archived_at IS NOT NULL ORDER BY species, plant_no, rowid")]
+
+    def archive(self, ids):
+        """هالنباتات بتروح عالأرشيف مع فحوصاتها (ما بينمسح شي)، وتذكيراتها بتوقف."""
+        when = now()
+        with self.pd.transaction():
+            for id_ in ids:
+                p = self.get(id_)
+                if p is None or p.archived_at is not None:
+                    continue
+                p.archived_at = when
+                self.update(p)
+                for r in self.pd.reminders.for_plant(id_):
+                    if r.is_enabled:
+                        r.is_enabled = False
+                        self.pd.reminders.update(r)
 
     def for_species(self, species, name):
         """النبتة اللي بينحفظ فيها فحص جديد من هالنوع: آخر وحدة من نفس النوع، أو وحدة جديدة باسم name."""
@@ -360,6 +381,37 @@ class PlantRepository(Repository):
 
 
 # ------------------------------------------------------------------ الفحوصات
+class FarmRepository(Repository):
+    table, entity = "farm_profile", FarmProfile
+
+    def get(self, id_=None):
+        """المزرعة (آخر وحدة انعدّلت)، أو None إذا لسا ما تجهّزت."""
+        if id_ is not None:
+            return super().get(id_)
+        rows = self.pd.select("SELECT * FROM farm_profile ORDER BY updated_at DESC LIMIT 1")
+        return FarmProfile.from_row(rows[0]) if rows else None
+
+    def save(self, f):
+        f.updated_at = now()
+        if self.pd.row_by_id("farm_profile", f.profile_id) is None:
+            self.pd.insert_row("farm_profile", f.to_row())
+        else:
+            self.pd.update_row("farm_profile", f.to_row())
+        return f
+
+    def set_up(self, farmer_name, counts, old_plant_ids, kind_name, farm_name=None):
+        """تجهيز المزرعة: النباتات القديمة بالأرشيف، ونباتات المزرعة بالعدد اللي حدّده المزارع لكل نوع،
+        وبينحفظ الحساب. كله سوا أو ولا شي."""
+        with self.pd.transaction():
+            self.pd.plants.archive(old_plant_ids)
+            for sp, n in counts.items():
+                self.pd.plants.set_count(sp, n, kind_name(sp))
+            f = self.get() or FarmProfile(farmer_name=farmer_name)
+            f.farmer_name = farmer_name.strip()
+            f.farm_name = (farm_name or "").strip() or None
+            return self.save(f)
+
+
 class ScanRepository(Repository):
     table, entity = "scans", Scan
 

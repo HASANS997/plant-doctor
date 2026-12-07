@@ -13,6 +13,7 @@ import 'classifier.dart';
 import 'data/app_data.dart';
 import 'data/database.dart';
 import 'disease_info.dart';
+import 'farm_page.dart';
 import 'garden_page.dart';
 import 'history_page.dart';
 import 'native.dart';
@@ -162,6 +163,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final services = AppServices(classifier: classifier, info: info, data: data, sync: sync)
       ..rescan = ((bytes) => bytes == null ? _scan() : _openImage(bytes));
     setState(() => _services = services);
+    var hasFarm = true;
+    try {
+      hasFarm = data == null || data.farm.get() != null;
+    } catch (e) {
+      debugPrint('Farm read failed: $e');
+    }
 
     // إذا التطبيق انفتح من "مشاركة"
     Uint8List? shared;
@@ -172,7 +179,45 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
     shared ??= _pendingShared;
     _pendingShared = null;
-    if (shared != null && shared.isNotEmpty) await _openImage(shared);
+    if (shared != null && shared.isNotEmpty) {
+      await _openImage(shared);
+    } else if (!hasFarm && mounted) {
+      // أول تشغيل بعد التحديث: معالج تجهيز المزرعة (فيك تأجّله بـ "بعدين")
+      await _openFarmSetup();
+    }
+  }
+
+  Future<void> _openFarmSetup() async {
+    final s = _services;
+    if (s?.data == null) return;
+    await FarmSetupPage.open(context, s!.data!, s.sync, widget.lang);
+    if (mounted) setState(() {});
+  }
+
+  void _openFarm() {
+    final s = _services;
+    if (s?.data == null) return;
+    if (s!.data!.farm.get() == null) {
+      _openFarmSetup();
+      return;
+    }
+    _push(FarmProfilePage(
+      data: s.data!,
+      sync: s.sync,
+      lang: widget.lang,
+      openArchive: () => Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => HistoryPage(
+              data: s.data!,
+              classes: s.classifier.classes,
+              info: s.info,
+              lang: widget.lang,
+              onRescan: s.rescan,
+              initialPlant: archiveFilter),
+        ),
+      ),
+    ));
   }
 
   @override
@@ -356,6 +401,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final due = data?.reminders.dueWithin(2, now) ?? const <Reminder>[];
     final recent = stats?.recentScans ?? const <Scan>[];
     final season = seasonOf(now);
+    FarmProfile? farm;
+    try {
+      farm = data?.farm.get();
+    } catch (e) {
+      debugPrint('Farm read failed: $e');
+    }
 
     return Scaffold(
       body: NatureBackground(
@@ -371,11 +422,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(_greeting, style: theme.textTheme.bodyLarge?.copyWith(color: scheme.onSurfaceVariant)),
+                        Text(farm == null ? _greeting : '$_greeting${widget.lang == 'ar' ? '،' : ','} ${farm.farmerName}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyLarge?.copyWith(color: scheme.onSurfaceVariant)),
                         const SizedBox(height: 2),
                         Text(t('homeHeadline'), style: theme.textTheme.headlineMedium),
                       ],
                     ),
+                  ),
+                  IconButton(
+                    key: const Key('farmButton'),
+                    icon: const Icon(Icons.agriculture_outlined),
+                    tooltip: t('farmProfile'),
+                    onPressed: data != null ? _openFarm : null,
                   ),
                   NotificationBell(data: data, lang: widget.lang),
                   IconButton(
@@ -444,6 +504,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               ),
               const SizedBox(height: 16),
 
+              // المزرعة لسا ما تجهّزت
+              if (data != null && farm == null) ...[
+                Card(
+                  color: scheme.primaryContainer,
+                  child: ListTile(
+                    key: const Key('farmSetupCard'),
+                    leading: Icon(Icons.agriculture, color: scheme.onPrimaryContainer),
+                    title: Text(t('farmSetupTitle'), style: TextStyle(color: scheme.onPrimaryContainer)),
+                    subtitle: Text(t('farmSetupSub'), style: TextStyle(color: scheme.onPrimaryContainer)),
+                    trailing: Icon(Icons.chevron_right, color: scheme.onPrimaryContainer),
+                    onTap: _openFarmSetup,
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               if (_modelFailed) Notice(icon: Icons.error_outline, text: t('loadError'), color: scheme.error),
 
               // الأزرار السريعة: افحص نبتة (كبير)، حديقتي، التذكيرات

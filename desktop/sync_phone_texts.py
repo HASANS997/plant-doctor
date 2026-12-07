@@ -15,6 +15,10 @@ import shutil
 
 # مفاتيح النصوص اللي بتستعملها واجهة الكمبيوتر
 KEYS = [
+    # حساب المزارع وتجهيز المزرعة
+    "farmSetupTitle", "farmSetupSub", "farmAccountHint", "farmAccountSignedIn", "farmAccountSkip", "farmerName",
+    "farmName", "farmerNameRequired", "farmSummary", "farmArchiveNote", "farmNoCounts", "farmFinish", "farmLater",
+    "farmDone", "farmFound", "farmProfile", "farmArchive", "filterArchive",
     "scanAgain", "rescanRecommended", "lowConfidenceRescan",
     "notifEnabled", "notifDisabled", "notifTitle", "notifTitleOne",
     "reanalyzeHere", "filterPlant", "filterDisease", "filterAll", "filterNoPlant", "filterEmpty",

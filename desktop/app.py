@@ -46,6 +46,7 @@ from datetime import datetime, timedelta
 import cv2
 import numpy as np
 
+import farm_ui    # حساب المزارع: تجهيز المزرعة (أول تشغيل) و"مزرعتي"
 import sync_ui    # مؤشّر المزامنة السحابية ولوحة تسجيل الدخول
 import garden_ui  # صفحة "حديقتي": النباتات، العلاج، التقدّم، التذكيرات
 import dashboard_ui  # لوحة الكمبيوتر: الأرقام، جدول العناية، الرسومات وتقارير PDF
@@ -896,14 +897,17 @@ def gallery_items(pd, lang, scans=None):
     return items
 
 
-ALL, NO_PLANT = "__all__", "__none__"
+ALL, NO_PLANT, ARCHIVE = "__all__", "__none__", "__archive__"
 
 
-def filter_scans(scans, plant=ALL, disease=ALL):
-    """فلتر السجل: حسب النبتة (NO_PLANT = فحوصات بدون نبتة) وحسب المرض (disease_name)."""
+def filter_scans(scans, plant=ALL, disease=ALL, archived=frozenset()):
+    """فلتر السجل: حسب النبتة (NO_PLANT = فحوصات بدون نبتة) وحسب المرض (disease_name).
+    archived: نباتات الأرشيف (من قبل ما تتجهّز المزرعة)، فحوصاتها بتبيّن بس مع ARCHIVE."""
     out = []
     for s in scans:
-        if plant not in (None, ALL) and (s.plant_id or NO_PLANT) != plant:
+        if (plant == ARCHIVE) != (s.plant_id in archived):
+            continue
+        if plant not in (None, ALL, ARCHIVE) and (s.plant_id or NO_PLANT) != plant:
             continue
         if disease not in (None, ALL) and s.disease_name != disease:
             continue
@@ -913,6 +917,9 @@ def filter_scans(scans, plant=ALL, disease=ALL):
 
 def filter_choices(pd, scans, plant, lang, tx):
     """خيارات الفلترين مع العدد: كل نبتة (اسمها ونوعها) قديش إلها فحوصات، وكل مرض قديش تكرّر عندها."""
+    archived = archived_ids(pd)
+    archive = [s for s in scans if s.plant_id in archived]
+    scans = [s for s in scans if s.plant_id not in archived]
     counts = {}
     for s in scans:
         counts[s.plant_id or NO_PLANT] = counts.get(s.plant_id or NO_PLANT, 0) + 1
@@ -922,9 +929,11 @@ def filter_choices(pd, scans, plant, lang, tx):
             plants.append((f"🪴 {ptitle(p, lang)} ({counts[p.plant_id]})", p.plant_id))
     if NO_PLANT in counts:
         plants.append((f"{tx(lang, 'filterNoPlant')} ({counts[NO_PLANT]})", NO_PLANT))
+    if archive:
+        plants.append((f"{tx(lang, 'filterArchive')} ({len(archive)})", ARCHIVE))
     if plant not in {v for _, v in plants}:
         plant = ALL
-    of_plant = filter_scans(scans, plant)
+    of_plant = archive if plant == ARCHIVE else filter_scans(scans, plant)
     dis = {}
     for s in of_plant:
         dis[s.disease_name] = dis.get(s.disease_name, 0) + 1
@@ -932,6 +941,10 @@ def filter_choices(pd, scans, plant, lang, tx):
         (f"{'✅' if d.endswith('___healthy') else '⚠️'} {class_label(d, lang)} ({n})", d)
         for d, n in sorted(dis.items(), key=lambda kv: (-kv[1], kv[0]))]
     return plants, diseases, plant
+
+
+def archived_ids(pd):
+    return frozenset(p.plant_id for p in pd.plants.archived())
 
 
 def record_md(scan, lang, info=None, plant_name=None, texts=None):
@@ -1145,9 +1158,14 @@ def build_demo(analyze, pd, info=None, start="en", device="", gradcam=None, text
                                  visible=notifier is not None)
                 # المزامنة السحابية: الحالة، آخر مزامنة، التغييرات المستنية
                 sync_panel = sync_ui.SyncPanel(gr, sync, texts, start) if sync else None
+                # حساب المزارع: زر "مزرعتي" (أو "جهّز مزرعتك" إذا لسا)
+                farm = farm_ui.FarmSetup(gr, pd, texts, sync, PLANTS, plant_label)
+                farm.build_button(start)
         # لوحة المزامنة فوق التبويبات (مسكّرة لحد ما تكبس عليها)
         if sync_panel:
             sync_panel.build_panel(start)
+        # تجهيز المزرعة: بيبيّن لحاله إذا المزرعة لسا ما تجهّزت
+        farm.build_panel(start)
         # أسماء التبويبات مخفية هون، والـ JS بيحطها كتلميح (title) على أيقونات التبويبات
         tab_names = gr.HTML(tab_names_html(start, tx), elem_id="pd_tabnames", elem_classes=["pd-hidden"])
         with gr.Tab(TAB_ICONS[0]) as scan_tab:
@@ -1242,7 +1260,7 @@ def build_demo(analyze, pd, info=None, start="en", device="", gradcam=None, text
         hist_filter = {"plant": ALL, "disease": ALL}
 
         def shown_scans():
-            return filter_scans(pd.scans.all(), hist_filter["plant"], hist_filter["disease"])
+            return filter_scans(pd.scans.all(), hist_filter["plant"], hist_filter["disease"], archived_ids(pd))
 
         def hist_refresh(lg):
             t = UI[lg]
@@ -1250,7 +1268,7 @@ def build_demo(analyze, pd, info=None, start="en", device="", gradcam=None, text
             plants, diseases, hist_filter["plant"] = filter_choices(pd, every, hist_filter["plant"], lg, tx)
             if hist_filter["disease"] not in {v for _, v in diseases}:
                 hist_filter["disease"] = ALL
-            scans = filter_scans(every, hist_filter["plant"], hist_filter["disease"])
+            scans = filter_scans(every, hist_filter["plant"], hist_filter["disease"], archived_ids(pd))
             any_ = bool(every)
             note = t["history_hint"] if scans else (tx(lg, "filterEmpty") if any_ else t["history_empty"])
             return (gr.update(value=gallery_items(pd, lg, scans), visible=bool(scans), label=t["history"]),
@@ -1522,9 +1540,10 @@ def build_demo(analyze, pd, info=None, start="en", device="", gradcam=None, text
                     + hist_outputs + detail_outputs + [rescan_note, rescan_btn])
         garden.wire(lang, garden_tab, refresh_also=[(hist_refresh, hist_outputs)])
         dash.wire(lang, dash_tab, refresh_also=[(hist_refresh, hist_outputs)])
+        farm_relabel = farm.wire(lang, refresh_also=[(hist_refresh, hist_outputs)])
         if sync_panel:
-            # تغييرات وصلت من جهاز تاني: السجل والراس بيتحدّثوا لحالهم
-            sync_panel.wire(lang, on_remote_change=[(hist_refresh, hist_outputs)])
+            # تغييرات وصلت من جهاز تاني: السجل والراس (وزر المزرعة) بيتحدّثوا لحالهم
+            sync_panel.wire(lang, on_remote_change=[(hist_refresh, hist_outputs), (farm_relabel, farm.outputs())])
         image.change(on_new_image, inputs=[image, lang, auto_zoom], outputs=outputs + [extras] + pick_outputs
                      ).then(show_latest, inputs=[lang], outputs=detail_outputs)
         paste_box.change(on_paste, inputs=[paste_box], outputs=[image])

@@ -1,9 +1,19 @@
 {
   "_comment": "Shared data model of Plant Doctor (phone app + PC app). This file is the source of truth: the phone reads it from assets/db/, the PC gets a copy from sync_phone_texts.py. Both apps validate records with it, and their tests check that the SQL migrations create exactly these columns. Types: uuid (TEXT, lowercase RFC 4122), text, int, real, bool (INTEGER 0/1), timestamp (TEXT, UTC ISO 8601 with milliseconds and Z, e.g. 2026-10-31T14:03:22.123Z), path (TEXT, relative to the data folder with / separators, e.g. images/<uuid>.jpg).",
-  "schema_version": 3,
+  "schema_version": 4,
   "timestamp_format": "yyyy-MM-ddTHH:mm:ss.SSSZ",
   "undo_seconds": 5,
   "entities": {
+    "farm_profile": {
+      "key": "profile_id",
+      "fields": {
+        "profile_id": {"type": "uuid", "required": true},
+        "farmer_name": {"type": "text", "required": true, "min_length": 1, "max_length": 80},
+        "farm_name": {"type": "text", "max_length": 120},
+        "setup_done_at": {"type": "timestamp", "required": true},
+        "updated_at": {"type": "timestamp", "required": true}
+      }
+    },
     "plants": {
       "key": "plant_id",
       "fields": {
@@ -16,7 +26,8 @@
         "date_added": {"type": "timestamp", "required": true},
         "notes": {"type": "text", "max_length": 4000},
         "is_favorite": {"type": "bool", "required": true, "default": false},
-        "updated_at": {"type": "timestamp", "required": true}
+        "updated_at": {"type": "timestamp", "required": true},
+        "archived_at": {"type": "timestamp"}
       }
     },
     "scans": {
@@ -115,7 +126,7 @@
       }
     }
   },
-  "sync_tables": ["plants", "scans", "treatments", "treatment_tasks", "plant_progress", "reminders"],
+  "sync_tables": ["farm_profile", "plants", "scans", "treatments", "treatment_tasks", "plant_progress", "reminders"],
   "cloud": {
     "_comment": "Cloud sync (Supabase), see SYNC.md and supabase/migrations/. Tables sync in sync_tables order (parents first). Image files go to a private storage bucket under <user id>/<sha256>.<ext>; the cloud table images maps each images/<file> path to its file. local_only_fields never leave the device (a scan waiting for Undo).",
     "bucket": "plant-images",

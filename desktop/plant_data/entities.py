@@ -134,6 +134,7 @@ class Plant:
     is_favorite: bool = False
     updated_at: datetime = field(default_factory=now)
     plant_no: int = None  # رقم النبتة جوا نوعها (تفاح #1، تفاح #2...)، بينعطى لحاله وقت الإضافة
+    archived_at: datetime = None  # بالأرشيف (من قبل ما تتجهّز المزرعة)، أو None = نبتة من المزرعة
 
     TABLE = "plants"
 
@@ -142,13 +143,36 @@ class Plant:
         return cls(plant_id=r["plant_id"], name=r["name"], species=r["species"], image_path=r["image_path"],
                    location=r["location"], date_added=parse_ts(r["date_added"]), notes=r["notes"],
                    is_favorite=bool(r["is_favorite"]), updated_at=parse_ts(r["updated_at"]),
-                   plant_no=r["plant_no"] if "plant_no" in r.keys() else None)
+                   plant_no=r["plant_no"] if "plant_no" in r.keys() else None,
+                   archived_at=parse_ts_or_none(r["archived_at"]) if "archived_at" in r.keys() else None)
 
     def to_row(self):
         return {"plant_id": self.plant_id, "name": self.name, "species": self.species, "plant_no": self.plant_no,
                 "image_path": self.image_path,
                 "location": self.location, "date_added": ts(self.date_added), "notes": self.notes,
-                "is_favorite": _b(self.is_favorite), "updated_at": ts(self.updated_at)}
+                "is_favorite": _b(self.is_favorite), "updated_at": ts(self.updated_at),
+                "archived_at": ts_or_none(self.archived_at)}
+
+
+@dataclass
+class FarmProfile:
+    """المزارع ومزرعته (حساب المزارع). صف واحد، بيتزامن مع الحساب السحابي."""
+    farmer_name: str
+    farm_name: str = None
+    profile_id: str = field(default_factory=new_id)
+    setup_done_at: datetime = field(default_factory=now)
+    updated_at: datetime = field(default_factory=now)
+
+    TABLE = "farm_profile"
+
+    @classmethod
+    def from_row(cls, r):
+        return cls(profile_id=r["profile_id"], farmer_name=r["farmer_name"], farm_name=r["farm_name"],
+                   setup_done_at=parse_ts(r["setup_done_at"]), updated_at=parse_ts(r["updated_at"]))
+
+    def to_row(self):
+        return {"profile_id": self.profile_id, "farmer_name": self.farmer_name, "farm_name": self.farm_name,
+                "setup_done_at": ts(self.setup_done_at), "updated_at": ts(self.updated_at)}
 
 
 @dataclass

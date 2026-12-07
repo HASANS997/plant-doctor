@@ -25,6 +25,7 @@ abstract interface class Repository<T> {
 class PlantDoctorDb {
   PlantDoctorDb._(this.db, this.dir, this.spec) {
     images = ImageStore(this);
+    farm = FarmRepository(this);
     plants = PlantRepository(this);
     scans = ScanRepository(this);
     treatments = TreatmentRepository(this);
@@ -42,6 +43,7 @@ class PlantDoctorDb {
   final SchemaSpec spec;
 
   late final ImageStore images;
+  late final FarmRepository farm;
   late final PlantRepository plants;
   late final ScanRepository scans;
   late final TreatmentRepository treatments;
@@ -262,7 +264,7 @@ class PlantRepository implements Repository<Plant> {
   @override
   List<Plant> all() => [
         for (final r in _pd.db.select('SELECT p.* FROM plants p LEFT JOIN (SELECT plant_id, MAX(scan_date) d FROM scans'
-            ' WHERE deleted_at IS NULL GROUP BY plant_id) s ON s.plant_id = p.plant_id'
+            ' WHERE deleted_at IS NULL GROUP BY plant_id) s ON s.plant_id = p.plant_id WHERE p.archived_at IS NULL'
             ' ORDER BY p.is_favorite DESC, COALESCE(s.d, p.date_added) DESC, p.name'))
           Plant.fromRow(r),
       ];
@@ -277,18 +279,22 @@ class PlantRepository implements Repository<Plant> {
 
   /// الرقم الجاي بهالنوع (أكبر رقم + 1).
   int nextNumber(String species) =>
-      ((_pd.db.select('SELECT MAX(plant_no) n FROM plants WHERE species = ?', [species]).first['n'] as int?) ?? 0) + 1;
+      ((_pd.db.select('SELECT MAX(plant_no) n FROM plants WHERE species = ? AND archived_at IS NULL', [species]).first['n']
+              as int?) ??
+          0) +
+      1;
 
   /// نباتات نوع واحد حسب رقمها.
   List<Plant> ofSpecies(String species) => [
         for (final r in _pd.db.select(
-            'SELECT * FROM plants WHERE species = ? ORDER BY plant_no IS NULL, plant_no, date_added, rowid', [species]))
+            'SELECT * FROM plants WHERE species = ? AND archived_at IS NULL ORDER BY plant_no IS NULL, plant_no, date_added, rowid',
+            [species]))
           Plant.fromRow(r),
       ];
 
   /// عدد كل نوع (للأنواع اللي إلها نباتات).
   Map<String, int> countsBySpecies() => {
-        for (final r in _pd.db.select('SELECT species, COUNT(*) n FROM plants GROUP BY species'))
+        for (final r in _pd.db.select('SELECT species, COUNT(*) n FROM plants WHERE archived_at IS NULL GROUP BY species'))
           r['species'] as String: r['n'] as int,
       };
 
@@ -351,10 +357,31 @@ class PlantRepository implements Repository<Plant> {
   Plant? latestOfSpecies(String species) {
     final rs = _pd.db.select(
       'SELECT p.* FROM plants p LEFT JOIN scans s ON s.plant_id = p.plant_id AND s.deleted_at IS NULL'
-      ' WHERE p.species = ? GROUP BY p.plant_id ORDER BY COALESCE(MAX(s.scan_date), p.date_added) DESC, p.rowid DESC LIMIT 1',
+      ' WHERE p.species = ? AND p.archived_at IS NULL GROUP BY p.plant_id ORDER BY COALESCE(MAX(s.scan_date), p.date_added) DESC, p.rowid DESC LIMIT 1',
       [species],
     );
     return rs.isEmpty ? null : Plant.fromRow(rs.first);
+  }
+
+  /// نباتات الأرشيف (من قبل ما تتجهّز المزرعة).
+  List<Plant> archived() => [
+        for (final r in _pd.db.select('SELECT * FROM plants WHERE archived_at IS NOT NULL ORDER BY species, plant_no, rowid'))
+          Plant.fromRow(r),
+      ];
+
+  /// هالنباتات بتروح عالأرشيف مع فحوصاتها (ما بينمسح شي)، وتذكيراتها بتوقف.
+  void archive(Iterable<String> ids) {
+    final when = clockNow();
+    _pd.transaction(() {
+      for (final id in ids) {
+        final p = get(id);
+        if (p == null || p.archivedAt != null) continue;
+        update(p..archivedAt = when);
+        for (final r in _pd.reminders.forPlant(id)) {
+          if (r.isEnabled) _pd.reminders.update(r..isEnabled = false);
+        }
+      }
+    });
   }
 
   /// النبتة اللي بينحفظ فيها فحص جديد من هالنوع: آخر وحدة من نفس النوع، أو وحدة جديدة باسم [name].
@@ -369,6 +396,50 @@ class PlantRepository implements Repository<Plant> {
         [p.id]);
     return rs.isEmpty ? null : rs.first['image_path'] as String;
   }
+}
+
+// ------------------------------------------------------------------ حساب المزارع
+
+class FarmRepository {
+  FarmRepository(this._pd);
+
+  final PlantDoctorDb _pd;
+
+  /// المزرعة (آخر وحدة انعدّلت إذا جهازين جهّزوها سوا)، أو null إذا لسا ما تجهّزت.
+  FarmProfile? get() {
+    final rs = _pd.db.select('SELECT * FROM farm_profile ORDER BY updated_at DESC LIMIT 1');
+    return rs.isEmpty ? null : FarmProfile.fromRow(rs.first);
+  }
+
+  FarmProfile save(FarmProfile f) {
+    f.updatedAt = clockNow();
+    if (_pd.rowById('farm_profile', f.id) == null) {
+      _pd.insertRow('farm_profile', f.toRow());
+    } else {
+      _pd.updateRow('farm_profile', f.toRow());
+    }
+    return f;
+  }
+
+  /// تجهيز المزرعة: النباتات القديمة ([oldPlantIds]) بتروح عالأرشيف، وبتنعمل نباتات المزرعة بالعدد
+  /// اللي حدّده المزارع لكل نوع (كل وحدة برقمها)، وبينحفظ الحساب. كله سوا أو ولا شي.
+  FarmProfile setUp({
+    required String farmerName,
+    String? farmName,
+    required Map<String, int> counts,
+    required Iterable<String> oldPlantIds,
+    required String Function(String species) kindName,
+  }) =>
+      _pd.transaction(() {
+        _pd.plants.archive(oldPlantIds);
+        for (final e in counts.entries) {
+          _pd.plants.setCount(e.key, e.value, name: kindName(e.key));
+        }
+        final f = get() ?? FarmProfile(id: newId(), farmerName: farmerName, setupDoneAt: clockNow());
+        return save(f
+          ..farmerName = farmerName.trim()
+          ..farmName = (farmName ?? '').trim().isEmpty ? null : farmName!.trim());
+      });
 }
 
 // ------------------------------------------------------------------ الفحوصات

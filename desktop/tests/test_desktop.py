@@ -327,5 +327,54 @@ class ReportTest(Base):
             reports.plant_report(self.pd, TEXTS, "en", "missing", str, str)
 
 
+class FarmAccountTest(Base):
+    """حساب المزارع: تجهيز المزرعة بيحط النباتات القديمة بالأرشيف (بدون مسح) وبيعمل نباتات المزرعة بالعدد."""
+
+    def test_setup_archives_old_and_makes_farm_plants(self):
+        self.assertIsNone(self.pd.farm.get())
+        old = add_plant(self.pd, "Apple")
+        grape = add_plant(self.pd, "Grape")
+        scan = add_scan(self.pd, old, "Apple___healthy")
+        f = self.pd.farm.set_up(" Hasan ", {"Apple": 3, "Tomato": 2}, [old.plant_id, grape.plant_id],
+                                lambda sp: sp, farm_name=" ")
+        self.assertEqual((f.farmer_name, f.farm_name), ("Hasan", None))
+        self.assertEqual(self.pd.farm.get().profile_id, f.profile_id)
+        self.assertEqual({p.species for p in self.pd.plants.all()}, {"Apple", "Tomato"})
+        self.assertEqual([p.plant_no for p in self.pd.plants.of_species("Apple")], [1, 2, 3])
+        self.assertEqual(self.pd.plants.counts_by_species(), {"Apple": 3, "Tomato": 2})
+        self.assertEqual({p.plant_id for p in self.pd.plants.archived()}, {old.plant_id, grape.plant_id})
+        self.assertIsNotNone(self.pd.scans.get(scan.scan_id))
+        self.assertIsNone(self.pd.plants.latest_of_species("Apple").archived_at)
+        f.farm_name = "North field"
+        self.pd.farm.save(f)
+        self.assertEqual(self.pd.farm.get().farm_name, "North field")
+        self.assertEqual(self.pd.select("SELECT COUNT(*) n FROM farm_profile")[0]["n"], 1)
+
+
+    def test_desktop_setup_panel_and_archive_filter(self):
+        import app
+        import farm_ui
+        from ui_style import PhoneTexts
+        texts = PhoneTexts(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "phone_texts.json"))
+        old = add_plant(self.pd, "Apple")
+        s_old = add_scan(self.pd, old, "Apple___healthy")
+        farm = farm_ui.FarmSetup(None, self.pd, texts, None, app.PLANTS, app.plant_label)
+        farm.order = sorted(app.PLANTS)
+        counts = [2 if sp == "Apple" else 0 for sp in farm.order]
+        self.assertEqual(farm.finish("en", " ", "", *counts), ("Enter your name", False))
+        self.assertEqual(farm.finish("en", "Hasan", "", *[0] * len(counts))[1], False)
+        self.assertEqual(farm.finish("en", "Hasan", "North", *counts), ("Your farm is ready", True))
+        self.assertEqual(self.pd.farm.get().farm_name, "North")
+        self.assertEqual([p.plant_no for p in self.pd.plants.of_species("Apple")], [1, 2])
+        new = self.pd.plants.of_species("Apple")[0]
+        s_new = add_scan(self.pd, new, "Apple___healthy")
+        archived = app.archived_ids(self.pd)
+        every = self.pd.scans.all()
+        self.assertEqual([s.scan_id for s in app.filter_scans(every, archived=archived)], [s_new.scan_id])
+        self.assertEqual([s.scan_id for s in app.filter_scans(every, app.ARCHIVE, archived=archived)], [s_old.scan_id])
+        plants, _, _ = app.filter_choices(self.pd, every, app.ARCHIVE, "en", texts)
+        self.assertEqual(plants[-1], ("📦 Archive (1)", app.ARCHIVE))
+
+
 if __name__ == "__main__":
     unittest.main()

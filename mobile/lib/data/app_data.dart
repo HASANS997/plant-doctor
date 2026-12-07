@@ -18,6 +18,7 @@ const migrationAssets = [
   'assets/db/migrations/001_init.sql',
   'assets/db/migrations/002_sync.sql',
   'assets/db/migrations/003_plant_no.sql',
+  'assets/db/migrations/004_farm.sql',
 ];
 
 Future<SchemaSpec> loadSchemaSpec(AssetBundle bundle) async =>

@@ -62,8 +62,11 @@ class HistoryPage extends StatefulWidget {
     required this.info,
     required this.lang,
     this.onRescan,
+    this.initialPlant = '',
   });
 
+  /// فلتر النبتة لما تنفتح الصفحة ([archiveFilter] = الأرشيف).
+  final String initialPlant;
   final PlantDoctorDb data;
   final List<PlantClass> classes;
   final DiseaseInfoBook? info;
@@ -73,6 +76,9 @@ class HistoryPage extends StatefulWidget {
   @override
   State<HistoryPage> createState() => _HistoryPageState();
 }
+
+/// قيمة فلتر النبتة لفحوصات الأرشيف (من قبل ما تتجهّز المزرعة).
+const archiveFilter = '@archive';
 
 /// فلتر السجل: النبتة ('' = الكل) والمرض ('' = الكل).
 List<Scan> filterScans(List<Scan> scans, {String plant = '', String disease = ''}) => [
@@ -91,7 +97,7 @@ List<MapEntry<String, int>> countBy(Iterable<Scan> scans, String Function(Scan) 
 
 class _HistoryPageState extends State<HistoryPage> {
   late final Map<String, PlantClass> _byId = {for (final c in widget.classes) c.id: c};
-  String _plant = ''; // فلتر النبتة ('' = الكل)
+  late String _plant = widget.initialPlant; // فلتر النبتة ('' = الكل)
   String _disease = ''; // فلتر المرض ('' = الكل)
 
   String t(String key) => tr(widget.lang, key);
@@ -148,11 +154,15 @@ class _HistoryPageState extends State<HistoryPage> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final every = _data.scans.all();
+    final all = _data.scans.all();
+    // فحوصات المزرعة بتبيّن عادةً، وفحوصات النباتات القديمة (الأرشيف) بس لما تختار "الأرشيف"
+    final archivedIds = {for (final p in _data.plants.archived()) p.id};
+    final archive = [for (final s in all) if (archivedIds.contains(s.plantId)) s];
+    final every = [for (final s in all) if (!archivedIds.contains(s.plantId)) s];
     // فلتر: النبتة (مع عدد فحوصاتها) والمرض عند هالنبتة. إذا النبتة/المرض ما عاد إلن فحوصات، منرجع للكل
     final plantCounts = countBy(every, (s) => s.plantId);
-    if (!plantCounts.any((e) => e.key == _plant)) _plant = '';
-    final ofPlant = filterScans(every, plant: _plant);
+    if (_plant == archiveFilter ? archive.isEmpty : !plantCounts.any((e) => e.key == _plant)) _plant = '';
+    final ofPlant = _plant == archiveFilter ? archive : filterScans(every, plant: _plant);
     final diseaseCounts = countBy(ofPlant, (s) => s.diseaseName);
     if (!diseaseCounts.any((e) => e.key == _disease)) _disease = '';
     final scans = filterScans(ofPlant, disease: _disease);
@@ -165,7 +175,7 @@ class _HistoryPageState extends State<HistoryPage> {
       appBar: AppBar(
         title: Text(t('history')),
         actions: [
-          if (every.isNotEmpty)
+          if (all.isNotEmpty)
             IconButton(
               icon: const Icon(Icons.delete_sweep_outlined),
               tooltip: t('clearHistory'),
@@ -173,7 +183,7 @@ class _HistoryPageState extends State<HistoryPage> {
             ),
         ],
       ),
-      body: every.isEmpty
+      body: all.isEmpty
           ? Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -198,6 +208,7 @@ class _HistoryPageState extends State<HistoryPage> {
                           options: [
                             MapEntry('', '${t('filterAll')} (${every.length})'),
                             for (final e in plantCounts) MapEntry(e.key, '${plantLabel(e.key)} (${e.value})'),
+                            if (archive.isNotEmpty) MapEntry(archiveFilter, '${t('filterArchive')} (${archive.length})'),
                           ],
                           onChanged: (v) => setState(() {
                             _plant = v;

@@ -85,6 +85,7 @@ class Plant {
     this.location,
     this.notes,
     this.isFavorite = false,
+    this.archivedAt,
     DateTime? updatedAt,
   }) : updatedAt = updatedAt ?? clockNow();
 
@@ -99,11 +100,15 @@ class Plant {
         notes: r['notes'] as String?,
         isFavorite: _bool(r['is_favorite']),
         updatedAt: parseTs(r['updated_at']! as String),
+        archivedAt: parseTsOrNull(r['archived_at']),
       );
 
   final String id;
   String name;
   final String species;
+
+  /// بالأرشيف (من قبل ما تتجهّز المزرعة)، أو null = نبتة من المزرعة.
+  DateTime? archivedAt;
 
   /// رقم النبتة جوا نوعها (تفاح #1، تفاح #2...). بينعطى لحاله وقت الإضافة.
   int? number;
@@ -124,6 +129,40 @@ class Plant {
         'date_added': ts(dateAdded),
         'notes': notes,
         'is_favorite': _int(isFavorite),
+        'updated_at': ts(updatedAt),
+        'archived_at': tsOrNull(archivedAt),
+      };
+}
+
+/// المزارع ومزرعته (حساب المزارع). صف واحد، بيتزامن مع الحساب السحابي.
+class FarmProfile {
+  FarmProfile({
+    required this.id,
+    required this.farmerName,
+    this.farmName,
+    required this.setupDoneAt,
+    DateTime? updatedAt,
+  }) : updatedAt = updatedAt ?? clockNow();
+
+  factory FarmProfile.fromRow(Map<String, Object?> r) => FarmProfile(
+        id: r['profile_id']! as String,
+        farmerName: r['farmer_name']! as String,
+        farmName: r['farm_name'] as String?,
+        setupDoneAt: parseTs(r['setup_done_at']! as String),
+        updatedAt: parseTs(r['updated_at']! as String),
+      );
+
+  final String id;
+  String farmerName;
+  String? farmName;
+  DateTime setupDoneAt;
+  DateTime updatedAt;
+
+  Map<String, Object?> toRow() => {
+        'profile_id': id,
+        'farmer_name': farmerName,
+        'farm_name': farmName,
+        'setup_done_at': ts(setupDoneAt),
         'updated_at': ts(updatedAt),
       };
 }
