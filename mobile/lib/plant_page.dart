@@ -15,7 +15,6 @@ import 'plant_names.dart';
 import 'reminders_page.dart';
 import 'strings.dart';
 import 'theme.dart';
-import 'widgets.dart';
 
 /// نقطة على خط التقدّم: سجل تقدّم أو فحص.
 typedef TimelineEntry = ({DateTime date, String? imagePath, double? health, String? scanId, String? progressId});
@@ -168,7 +167,7 @@ class _PlantPageState extends State<PlantPage> {
         ],
       ),
       body: ListView(
-        padding: padBottom(context, const EdgeInsets.fromLTRB(16, 8, 16, 32)),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           Glass(
             child: Row(
@@ -525,7 +524,7 @@ class _CompareProgressPageState extends State<CompareProgressPage> {
     return Scaffold(
       appBar: AppBar(title: Text(tr(widget.lang, 'compare'))),
       body: ListView(
-        padding: padBottom(context, const EdgeInsets.all(16)),
+        padding: const EdgeInsets.all(16),
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,

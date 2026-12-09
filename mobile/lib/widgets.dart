@@ -6,12 +6,41 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/painting.dart' show applyBoxFit;
 
+import 'classifier.dart';
 import 'disease_info.dart';
+import 'native.dart';
 import 'strings.dart';
 
-/// [p] plus the height of the system navigation bar, so the end of a page is not drawn under it
-/// (Android draws apps edge to edge, and a ListView with its own padding ignores the bar).
-EdgeInsets padBottom(BuildContext context, EdgeInsets p) => p.copyWith(bottom: p.bottom + MediaQuery.viewPaddingOf(context).bottom);
+/// كل التطبيق بيوقف فوق بار التلفون السفلي (أزرار الرجوع/الرئيسية). Android 15 بيرسم التطبيق
+/// لتحت البار، فمنحط هالمسافة مرة وحدة هون (MaterialApp.builder) بدل كل صفحة لحالها:
+/// الصفحات والقوائم السفلية والنوافذ كلها تحت هالـ widget. الكيبورد ما بيتأثّر (Scaffold بيتعامل معه).
+class AboveSystemBar extends StatelessWidget {
+  const AboveSystemBar({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+        color: Theme.of(context).colorScheme.surface,
+        child: SafeArea(top: false, left: false, right: false, child: child),
+      );
+}
+
+/// كلمات البحث عن صور ورقة الصنف (بالإنجليزي، فيها نتايج أكتر): "Apple Apple scab leaf".
+String googleImagesQuery(PlantClass c) {
+  final plant = c.plantName('en');
+  final disease = c.diseaseName('en').replaceAll(RegExp(r'\s*\(.*?\)'), '');
+  return c.healthy ? 'healthy $plant leaf' : '$plant $disease leaf';
+}
+
+/// بيفتح صور Google لورقة هالصنف بالمتصفح.
+Future<void> openGoogleImages(BuildContext context, PlantClass c, String lang) async {
+  final url = 'https://www.google.com/search?tbm=isch&q=${Uri.encodeQueryComponent(googleImagesQuery(c))}';
+  final ok = await NativeBridge.openUrl(url);
+  if (!ok && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(lang, 'linkFailed'))));
+  }
+}
 
 /// لما الصورة ما بتشبه ورقة نبات.
 class NotLeafCard extends StatelessWidget {

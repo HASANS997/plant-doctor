@@ -8,7 +8,6 @@ import 'data/database.dart';
 import 'reminders.dart';
 import 'strings.dart';
 import 'theme.dart';
-import 'widgets.dart';
 
 const _typeIcons = {
   ReminderType.watering: Icons.water_drop_outlined,
@@ -233,7 +232,7 @@ class _RemindersPageState extends State<RemindersPage> {
               ),
             )
           : ListView(
-              padding: padBottom(context, const EdgeInsets.fromLTRB(16, 8, 16, 96)),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
               children: [
                 for (final r in List.of(items))
                   Dismissible(

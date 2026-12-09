@@ -59,7 +59,7 @@ class _ThermalPageState extends State<ThermalPage> {
     return Scaffold(
       appBar: AppBar(title: Text(t('thermalView'))),
       body: ListView(
-        padding: padBottom(context, const EdgeInsets.fromLTRB(16, 0, 16, 24)),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(24),

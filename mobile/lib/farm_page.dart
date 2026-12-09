@@ -414,7 +414,7 @@ class _FarmProfilePageState extends State<FarmProfilePage> {
     return Scaffold(
       appBar: AppBar(title: Text(t('farmProfile'))),
       body: ListView(
-        padding: padBottom(context, const EdgeInsets.all(16)),
+        padding: const EdgeInsets.all(16),
         children: [
           if (f != null)
             Card(

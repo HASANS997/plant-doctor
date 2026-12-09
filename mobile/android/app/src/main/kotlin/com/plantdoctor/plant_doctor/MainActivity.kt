@@ -16,6 +16,7 @@ import io.flutter.plugin.common.MethodChannel
  * - getSharedImage: صورة انشاركت للتطبيق وهو مسكّر ("مشاركة ← Plant Doctor").
  * - getFilesDir: مجلد التطبيق الخاص، منحفظ فيه سجل الفحوصات.
  * - scheduleCareNotifications / requestNotificationPermission: إشعارات التذكيرات (CareNotifier.kt).
+ * - openUrl: بيفتح رابط بالمتصفح.
  * - sharedImage (من Android لـ Dart): صورة انشاركت والتطبيق مفتوح.
  */
 class MainActivity : FlutterActivity() {
@@ -44,6 +45,11 @@ class MainActivity : FlutterActivity() {
                             result.success(true)
                         }
                         "requestNotificationPermission" -> requestNotificationPermission(result)
+                        "openUrl" -> {
+                            // رابط خارجي (صور المرض على Google) بالمتصفح
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.argument<String>("url"))))
+                            result.success(true)
+                        }
                         else -> result.notImplemented()
                     }
                 } catch (e: Exception) {

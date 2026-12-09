@@ -11,7 +11,6 @@ import 'plant_page.dart';
 import 'reminders_page.dart';
 import 'strings.dart';
 import 'theme.dart';
-import 'widgets.dart';
 
 /// نبتة بالحديقة: آخر فحص إلها (اللي بيشبه ورقة) وكم مرة انفحصت.
 typedef GardenPlant = ({Plant plant, Scan? latest, int scans});
@@ -109,7 +108,7 @@ class _GardenPageState extends State<GardenPage> {
               ),
             )
           : GridView.builder(
-              padding: padBottom(context, const EdgeInsets.all(16)),
+              padding: const EdgeInsets.all(16),
               gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                 maxCrossAxisExtent: 240,
                 mainAxisSpacing: 12,

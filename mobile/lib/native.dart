@@ -24,6 +24,15 @@ class NativeBridge {
   static Future<bool> requestNotificationPermission() async =>
       await _channel.invokeMethod<bool>('requestNotificationPermission') ?? false;
 
+  /// بيفتح رابط بالمتصفح. false = ما انفتح.
+  static Future<bool> openUrl(String url) async {
+    try {
+      return await _channel.invokeMethod<bool>('openUrl', {'url': url}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// بيتنادى لما تنشارك صورة والتطبيق مفتوح.
   static void onSharedImage(void Function(Uint8List bytes) handler) {
     _channel.setMethodCallHandler((call) async {

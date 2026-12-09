@@ -8,7 +8,6 @@ import 'data/database.dart';
 import 'plant_actions.dart';
 import 'plant_names.dart';
 import 'strings.dart';
-import 'widgets.dart';
 
 class PlantCountsPage extends StatefulWidget {
   const PlantCountsPage({super.key, required this.data, required this.lang});
@@ -49,7 +48,7 @@ class _PlantCountsPageState extends State<PlantCountsPage> {
     return Scaffold(
       appBar: AppBar(title: Text(t('plantCounts'))),
       body: ListView(
-        padding: padBottom(context, const EdgeInsets.fromLTRB(16, 8, 16, 16)),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
           Text(t('plantCountsHint'), style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
           const SizedBox(height: 8),

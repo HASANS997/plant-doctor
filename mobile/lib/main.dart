@@ -55,10 +55,10 @@ class _PlantDoctorAppState extends State<PlantDoctorApp> {
       debugShowCheckedModeBanner: false,
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
-      // العربي من اليمين لليسار
+      // العربي من اليمين لليسار. وكل التطبيق (صفحات، قوائم، نوافذ) بيوقف فوق بار التلفون السفلي
       builder: (context, child) => Directionality(
         textDirection: _lang == 'ar' ? TextDirection.rtl : TextDirection.ltr,
-        child: child!,
+        child: AboveSystemBar(child: child!),
       ),
       home: HomePage(
         lang: _lang,
@@ -317,7 +317,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     for (final c in services.classifier.classes) {
       byPlant.putIfAbsent(c.plantId, () => []).add(c);
     }
-    final separator = widget.lang == 'ar' ? '، ' : ', ';
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -329,7 +328,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         builder: (context, controller) => SelectionArea(
           child: ListView(
             controller: controller,
-            padding: padBottom(context, const EdgeInsets.fromLTRB(20, 0, 20, 24)),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
             children: [
               Text(t('supported'), style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 4),
@@ -340,7 +339,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.eco_outlined),
                   title: Text(entry.value.first.plantName(widget.lang)),
-                  subtitle: Text(entry.value.map((c) => c.diseaseName(widget.lang)).join(separator)),
+                  // كل مرض كبسة: بتفتح صور Google لورقة هالمرض (للمقارنة مع ورقتك)
+                  subtitle: Wrap(
+                    spacing: 6,
+                    runSpacing: 0,
+                    children: [
+                      for (final c in entry.value)
+                        ActionChip(
+                          avatar: const Icon(Icons.image_search, size: 16),
+                          label: Text(c.diseaseName(widget.lang)),
+                          visualDensity: VisualDensity.compact,
+                          tooltip: googleImagesQuery(c),
+                          onPressed: () => openGoogleImages(context, c, widget.lang),
+                        ),
+                    ],
+                  ),
                 ),
             ],
           ),

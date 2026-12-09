@@ -45,7 +45,8 @@ class _ResultPageState extends State<ResultPage> {
   static const _maxExtras = 3;
   final List<ClassificationResult> _extras = [];
   final List<Uint8List> _extraBytes = [];
-  Scan? _sessionScan; // فحص هالصورة بالسجل، منحدّثه (نفس الرقم) لما تنضاف صور
+  Scan? _sessionScan; // فحص هالصورة بالسجل (بعد "احفظ")، منحدّثه (نفس الرقم) لما تنضاف صور
+  Uint8List? _thermalJpg; // الحراري قبل الحفظ، بينحفظ مع الفحص
 
   // زوم على الورقة: منطقة اختارها المستخدم من الصورة الأساسية (كنسب من 0 لـ 1)، وزوم تلقائي
   Rect? _crop;
@@ -68,8 +69,8 @@ class _ResultPageState extends State<ResultPage> {
           'model ${result.modelMs.toStringAsFixed(1)} ms x ${result.runs} | total ${result.totalMs.toStringAsFixed(1)} ms | '
           'focus ${result.focus.name}');
       if (!mounted) return;
+      // ما منحفظ لحالنا: الفحص بينحفظ بالسجل بس لما المستخدم يضغط "احفظ الفحص"
       setState(() => _result = result);
-      if (result.looksLikeLeaf) _saveToHistory();
     } catch (e) {
       debugPrint('Classification failed: $e');
       if (mounted) setState(() => _imageFailed = true);
@@ -88,6 +89,14 @@ class _ResultPageState extends State<ResultPage> {
   List<Prediction> get _combined => _extras.isEmpty ? _result!.predictions : combinePredictions(_allPredictions);
 
   int get _agree => agreementCount(_allPredictions, _combined.first.cls);
+
+  /// زر "احفظ الفحص".
+  void _save() {
+    _saveToHistory();
+    if (_sessionScan != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('scanSaved'))));
+    }
+  }
 
   /// بيحفظ الفحص بالنبتة: أول مرة بآخر نبتة من نفس النوع (أو نبتة جديدة)، وبعدها بيحدّث نفس الفحص.
   void _saveToHistory() {
@@ -118,6 +127,7 @@ class _ResultPageState extends State<ResultPage> {
       if (previous == null) {
         final plant = data.plants.forSpecies(best.plantId, name: best.plantName(widget.lang));
         _sessionScan = data.scans.create(build: (path) => build(newId(), plant.id, path), jpeg: main.thumbnail);
+        if (_thermalJpg != null) _sessionScan = data.scans.setThermal(_sessionScan!, _thermalJpg!);
         // عند المزارع أكتر من نبتة من هالنوع (تفاح #1، #2، #3): منسأله أي وحدة هي
         if (!_askedWhich && data.plants.ofSpecies(best.plantId).length > 1) {
           _askedWhich = true;
@@ -159,10 +169,12 @@ class _ResultPageState extends State<ResultPage> {
   void _openThermal() {
     ThermalPage.open(context, widget.bytes, widget.lang, onRendered: (r) async {
       final data = widget.services.data;
-      final id = _sessionScan?.id;
-      if (data == null || id == null) return;
+      if (data == null) return;
       try {
         final jpg = await compute(smallThermalJpeg, r.thermal);
+        _thermalJpg = jpg;
+        final id = _sessionScan?.id;
+        if (id == null) return; // لسا مش محفوظ: بينحفظ مع الفحص
         final s = data.scans.get(id);
         if (s != null) _sessionScan = data.scans.setThermal(s, jpg);
       } catch (e) {
@@ -194,7 +206,7 @@ class _ResultPageState extends State<ResultPage> {
         _extras.add(r);
         _extraBytes.add(bytes!);
       });
-      _saveToHistory();
+      if (_sessionScan != null) _saveToHistory();
     } catch (e) {
       debugPrint('Extra photo failed: $e');
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('imageError'))));
@@ -226,7 +238,7 @@ class _ResultPageState extends State<ResultPage> {
             ..addAll(again);
         }
       });
-      if (r.looksLikeLeaf || _showAnyway) _saveToHistory();
+      if (_sessionScan != null && (r.looksLikeLeaf || _showAnyway)) _saveToHistory();
     } catch (e) {
       debugPrint('Re-analysis failed: $e');
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('imageError'))));
@@ -293,7 +305,7 @@ class _ResultPageState extends State<ResultPage> {
             classOf: (p) => p.cls.id, probOf: (p) => p.probability);
     final combined = fit == null ? null : [...fit.list, ...modelOrder!.skip(3)];
     final best = combined?.first.cls;
-    // التأكيد أقل من 50%: منوصّي بفحص تاني (بغير هيك زر الفحص التاني موجود عادي واختياري)
+    // التأكيد أقل من 50%: منوصّي بفحص تاني
     final lowConfidence = combined != null && !hideResult && combined.first.probability < 0.5;
     final info = widget.services.info;
     final details = best != null ? info.forClass(best) : null;
@@ -404,6 +416,8 @@ class _ResultPageState extends State<ResultPage> {
                         ),
                     ],
                   ),
+                if (session == null && data != null && best != null)
+                  Notice(icon: Icons.bookmark_border, text: t('notSavedYet'), color: scheme.primary),
                 if (_busy)
                   result == null
                       ? Card(
@@ -420,10 +434,7 @@ class _ResultPageState extends State<ResultPage> {
                 if (hideResult)
                   NotLeafCard(
                     lang: widget.lang,
-                    onShowAnyway: () {
-                      setState(() => _showAnyway = true);
-                      _saveToHistory();
-                    },
+                    onShowAnyway: () => setState(() => _showAnyway = true),
                   ),
                 if (result != null && combined != null && best != null) ...[
                   if (speciesNote != null)
@@ -450,12 +461,6 @@ class _ResultPageState extends State<ResultPage> {
                                       style: TextStyle(color: scheme.onTertiaryContainer)),
                                 ),
                               ],
-                            ),
-                            const SizedBox(height: 8),
-                            FilledButton.icon(
-                              onPressed: () => Navigator.pop(context, ResultAction.rescan),
-                              icon: const Icon(Icons.center_focus_strong),
-                              label: Text(t('rescanRecommended')),
                             ),
                           ],
                         ),
@@ -495,26 +500,21 @@ class _ResultPageState extends State<ResultPage> {
           child: Row(
             children: [
               Expanded(
-                child: lowConfidence
-                    ? FilledButton.icon(
-                        onPressed: () => Navigator.pop(context, ResultAction.rescan),
-                        icon: const Icon(Icons.center_focus_strong),
-                        label: Text(t('rescanRecommended'), maxLines: 1, overflow: TextOverflow.ellipsis),
-                      )
-                    : OutlinedButton.icon(
-                        onPressed: () => Navigator.pop(context, ResultAction.rescan),
-                        icon: const Icon(Icons.center_focus_strong),
-                        label: Text(t('scanAgain')),
-                      ),
+                child: OutlinedButton.icon(
+                  onPressed: () => Navigator.pop(context, ResultAction.rescan),
+                  icon: const Icon(Icons.center_focus_strong),
+                  label: Text(t('scanAgain'), maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
               ),
               if (best != null && data != null) ...[
                 const SizedBox(width: 12),
+                // قبل الحفظ: "احفظ الفحص". بعده: تذكير لهالنبتة
                 Expanded(
-                  child: lowConfidence
-                      ? OutlinedButton.icon(
-                          onPressed: () => _schedule(best),
-                          icon: const Icon(Icons.alarm_add),
-                          label: Text(t('scheduleReminder'), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  child: session == null
+                      ? FilledButton.icon(
+                          onPressed: _busy ? null : _save,
+                          icon: const Icon(Icons.bookmark_add_outlined),
+                          label: Text(t('saveScan'), maxLines: 1, overflow: TextOverflow.ellipsis),
                         )
                       : FilledButton.icon(
                           onPressed: () => _schedule(best),

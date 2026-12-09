@@ -462,20 +462,40 @@ class _ScanDetailPageState extends State<ScanDetailPage> {
     if (mounted) setState(() {});
   }
 
+  /// النتايج بترتيب الفحص المحفوظ (بيتغيّر لما ينتقل لنبتة من نوع تاني).
+  List<Prediction> _ordered(Scan scan) {
+    final byId = {for (final p in widget.predictions) p.cls.id: p};
+    final out = [for (final x in scan.predictions) if (byId[x.classId] != null) byId[x.classId]!];
+    return out.isEmpty ? widget.predictions : out;
+  }
+
+  Future<void> _changePlant(Scan scan, PlantClass cls) async {
+    final p = await choosePlantSheet(context,
+        data: widget.data,
+        species: cls.plantId,
+        currentId: scan.plantId,
+        newName: cls.plantName(widget.lang),
+        lang: widget.lang);
+    if (p == null || p.id == scan.plantId || !mounted) return;
+    guardData(context, widget.lang, () => widget.data.scans.update(scan..plantId = p.id));
+    setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final lang = widget.lang;
     final data = widget.data;
     // ممكن الحالة تغيّرت (خطة علاج)، فمنقرا الفحص من جديد
     final scan = data.scans.get(widget.scan.id) ?? widget.scan;
-    final best = widget.predictions.first;
+    final preds = _ordered(scan);
+    final best = preds.first;
     final details = widget.info?.forClass(best.cls);
     final plant = data.plants.get(scan.plantId);
     final canTreat = !best.cls.healthy && scan.status != ScanStatus.uncertain && !hasActiveTreatment(data, scan);
     return Scaffold(
       appBar: AppBar(title: Text(formatTime(scan.scanDate))),
       body: ListView(
-        padding: padBottom(context, const EdgeInsets.all(16)),
+        padding: const EdgeInsets.all(16),
         children: [
           AspectRatio(
             aspectRatio: 1,
@@ -500,8 +520,13 @@ class _ScanDetailPageState extends State<ScanDetailPage> {
                   label: Text(t('scanAgain')),
                   onPressed: () => _rescan(scan),
                 ),
+              // النبتة كبسة: بتنقل الفحص لنبتة تانية (والنتيجة بتتعدّل حسب نوعها)
               if (plant != null)
-                Chip(avatar: const Icon(Icons.local_florist_outlined, size: 18), label: Text(PlantNames.title(plant, lang))),
+                ActionChip(
+                  avatar: const Icon(Icons.local_florist_outlined, size: 18),
+                  label: Text(PlantNames.title(plant, lang)),
+                  onPressed: () => _changePlant(scan, best.cls),
+                ),
               Chip(label: Text(t(scanStatusKey[scan.status]!))),
               if (scan.thermalImagePath != null)
                 FilterChip(
@@ -528,7 +553,7 @@ class _ScanDetailPageState extends State<ScanDetailPage> {
           ),
           const SizedBox(height: 8),
           DiagnosisCard(
-            results: widget.predictions,
+            results: preds,
             lang: lang,
             notLeafWarning: !scan.looksLikeLeaf || (scan.plantRatio ?? 1) < minPlantRatio,
             timing: (scan.modelMs ?? 0) > 0 ? '${t('modelTime')}: ${scan.modelMs!.toStringAsFixed(0)} ms' : null,
@@ -536,8 +561,8 @@ class _ScanDetailPageState extends State<ScanDetailPage> {
             agree: scan.agreeCount,
           ),
           // السجل بيحفظ أعلى 3 بس، فالخطر تقريبي
-          RiskCard(risk: diseaseRisk(widget.predictions), lang: lang),
-          BreakdownCard(results: widget.predictions, lang: lang),
+          RiskCard(risk: diseaseRisk(preds), lang: lang),
+          BreakdownCard(results: preds, lang: lang),
           if (!best.cls.healthy && details != null) TreatmentCard(type: details.type, lang: lang),
           if (details != null && widget.info != null)
             DiseaseInfoCard(info: details, book: widget.info!, healthy: best.cls.healthy, lang: lang),

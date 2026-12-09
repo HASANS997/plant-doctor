@@ -123,6 +123,14 @@ def evaluate(paths, classes, sets):
             cls = float((pred == y).mean())
             plant = float(np.mean([plant_of[a] == plant_of[b] for a, b in zip(pred, y)]))
             extra = ""
+            if "tomato" in name:
+                # كل صنف لحالو: قديش صح، وشو قال بدالو
+                print(f"   {name:34s} n={len(y):4d}  الصنف {cls:6.1%}")
+                for c in sorted(set(y.tolist())):
+                    k = y == c
+                    wrong = collections.Counter(classes[a].split("___")[-1][:16] for a in pred[k] if a != c).most_common(2)
+                    print(f"      {classes[c].split('___')[-1][:24]:24s} {int((pred[k] == c).sum()):3d}/{int(k.sum()):<3d} غلط: {wrong}")
+                continue
             if "cherry" not in name:
                 fp = int(np.sum([(plant_of[a] == CHERRY) and (plant_of[b] != CHERRY) for a, b in zip(pred, y)]))
                 extra = f"  (غلط قال كرز: {fp})"
@@ -152,6 +160,8 @@ def main():
                     help="مجلدات صور iNaturalist (فيها selected.csv من inat_filter.py): مجلد (كرز سليم) أو مجلد=الصنف")
     ap.add_argument("--inat-weight", type=float, default=3.0,
                     help="وزن صور iNaturalist كلها سوا، بالنسبة لصنف واحد عادي من PlantDoc")
+    ap.add_argument("--boost", nargs="+", default=[],
+                    help="أصناف الموديل بيخلط فيها: الصنف=المضاعف لوزن صوره الحقيقية من PlantDoc (مثلاً Tomato___Leaf_Mold=3)")
     ap.add_argument("--eval", nargs="+", default=None)
     ap.add_argument("--save-samples", default=None, help="مجلد لحفظ عيّنة من الصور المركّبة (للفحص بالعين)")
     args = ap.parse_args()
@@ -186,6 +196,11 @@ def main():
     va_cherry = [it for it in va if is_cherry[it[1]]]
     x_vc, y_vc = F.load_all(va_cherry, SIZE)
     sets["PlantDoc val cherry (حقيقية)"] = (x_vc.astype(np.float32), y_vc)
+    is_tomato = np.array([p == "Tomato" for p in plant_of])
+    for name, items in (("PlantDoc test tomato (حقيقية)", [it for it in pd_test_items if is_tomato[it[1]]]),
+                        ("PlantDoc val tomato (حقيقية)", [it for it in va if is_tomato[it[1]]])):
+        x, y = F.load_all(items, SIZE)
+        sets[name] = (x.astype(np.float32), y)
     inat_train = []  # [(قائمة الصور، الصنف)] لكل مجلد
     import csv
     for spec in args.inat or []:
@@ -250,6 +265,10 @@ def main():
     y_tr = np.concatenate([y_pd, y_pv])
     # صور PlantDoc ضعف PlantVillage، وصور الكرز الحقيقية أكتر كمان
     w_pd = np.where(is_cherry[y_pd], 2.0 * args.cherry_weight, 2.0)
+    for spec in args.boost:
+        name, _, k = spec.partition("=")
+        w_pd = np.where(y_pd == idx[name], w_pd * float(k), w_pd)
+        print(f"وزن أكبر ×{k}: {name} ({int((y_pd == idx[name]).sum())} صورة حقيقية)")
     weights = np.concatenate([w_pd, np.full(len(y_pv), 1.0)])
     per_class = 2.0 * len(y_pd) / len(set(y_pd.tolist()))
     for items in inat_train:
