@@ -19,6 +19,7 @@ dependencies:
   http: ^1.6.0
   connectivity_plus: ^7.3.2
   crypto: ^3.0.8
+  qr: ^4.0.1
 
 dev_dependencies:
   flutter_test:

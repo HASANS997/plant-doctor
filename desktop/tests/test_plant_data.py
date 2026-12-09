@@ -376,6 +376,36 @@ class PlantSpeciesTest(Base):
         self.assertEqual((s.disease_name, s.status), ("Apple___healthy", "healthy"))
 
 
+class FieldLayoutTest(Base):
+    """مكان الشجرة بالأرض، الصنف والتشخيص المؤكّد (schema v5)، نفس field_layout_test.dart."""
+
+    def test_spot_variety_confirmed_roundtrip(self):
+        from plant_data.entities import field_code, normalize_block
+        self.assertEqual(field_code("B", 3, 12), "B-03-12")
+        self.assertEqual(normalize_block(" b 2 "), "B2")
+        p = add_plant(self.pd, "Apple")
+        p.block, p.row_no, p.position_no, p.variety = "b", 3, 12, "Golden"
+        self.pd.plants.update(p)
+        self.pd.plants.set_confirmed(p, "Apple___Apple_scab")
+        back = self.pd.plants.get(p.plant_id)
+        self.assertEqual(back.field_code, "B-03-12")
+        self.assertEqual(back.variety, "Golden")
+        self.assertEqual(back.confirmed_class, "Apple___Apple_scab")
+        self.assertIsNotNone(back.confirmed_at)
+
+    def test_one_tree_per_spot(self):
+        from plant_data.repository import SpotTakenError
+        a, b = add_plant(self.pd, "Apple"), add_plant(self.pd, "Apple")
+        a.block, a.row_no, a.position_no = "A", 1, 1
+        self.pd.plants.update(a)
+        b.block, b.row_no, b.position_no = "A", 1, 1
+        with self.assertRaises(SpotTakenError):
+            self.pd.plants.update(b)
+        b.row_no = None
+        with self.assertRaises(ValueError):
+            self.pd.plants.update(b)
+
+
 class StatsTest(Base):
     def test_dashboard(self):
         tomato, apple, grape = (add_plant(self.pd, s) for s in ("Tomato", "Apple", "Grape"))

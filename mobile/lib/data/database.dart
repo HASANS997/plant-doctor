@@ -249,6 +249,16 @@ class ImageStore {
 
 // ------------------------------------------------------------------ النباتات
 
+/// في شجرة تانية بهالمكان.
+class SpotTakenException implements Exception {
+  SpotTakenException(this.other);
+
+  final Plant other;
+
+  @override
+  String toString() => 'Spot ${other.fieldCode} is taken by ${other.id}';
+}
+
 class PlantRepository implements Repository<Plant> {
   PlantRepository(this._pd);
 
@@ -273,9 +283,94 @@ class PlantRepository implements Repository<Plant> {
   @override
   Plant insert(Plant p) {
     p.number ??= nextNumber(p.species);
+    _checkSpot(p);
     _pd.insertRow('plants', p.toRow());
     return p;
   }
+
+  /// مكان الشجرة: القطعة والصف والموقع سوا أو ولا شي، وما في شجرتين (من المزرعة) بنفس المكان.
+  void _checkSpot(Plant p) {
+    p.block = normalizeBlock(p.block);
+    final set = [p.block != null, p.rowNo != null, p.positionNo != null];
+    if (set.contains(true) && set.contains(false)) throw ArgumentError('block, row and position go together');
+    if (p.fieldCode == null || p.archivedAt != null) return;
+    final other = atSpot(p.block!, p.rowNo!, p.positionNo!);
+    if (other != null && other.id != p.id) throw SpotTakenException(other);
+  }
+
+  /// الشجرة (من المزرعة) اللي بهالمكان، أو null.
+  Plant? atSpot(String block, int row, int pos) {
+    final rs = _pd.db.select(
+      'SELECT * FROM plants WHERE block = ? AND row_no = ? AND position_no = ? AND archived_at IS NULL ORDER BY rowid LIMIT 1',
+      [normalizeBlock(block), row, pos],
+    );
+    return rs.isEmpty ? null : Plant.fromRow(rs.first);
+  }
+
+  /// شجر المزرعة اللي إلها مكان، حسب القطعة والصف والموقع.
+  List<Plant> placed() => [
+        for (final r in _pd.db.select('SELECT * FROM plants WHERE archived_at IS NULL AND block IS NOT NULL'
+            ' AND row_no IS NOT NULL AND position_no IS NOT NULL ORDER BY block, row_no, position_no, rowid'))
+          Plant.fromRow(r),
+      ];
+
+  /// شجر المزرعة اللي ما إلها مكان لسا.
+  List<Plant> unplaced() => [
+        for (final r in _pd.db.select('SELECT * FROM plants WHERE archived_at IS NULL'
+            ' AND (block IS NULL OR row_no IS NULL OR position_no IS NULL) ORDER BY species, plant_no IS NULL, plant_no, rowid'))
+          Plant.fromRow(r),
+      ];
+
+  /// المزارع أكّد التشخيص (رقم صنف)، أو null = شيل التأكيد.
+  Plant setConfirmed(Plant p, String? classId) => update(p
+    ..confirmedClass = classId
+    ..confirmedAt = classId == null ? null : clockNow());
+
+  /// صف كامل بخطوة وحدة: المواقع من [start] لـ start+count-1 بالقطعة والصف.
+  /// كل موقع فاضي بياخد أول شجرة من هالنوع ما إلها مكان (حسب رقمها)، وإذا خلصوا بتنضاف شجرة جديدة.
+  /// المواقع المحجوزة بتضل متل ما هي.
+  ({int placed, int created, int skipped}) fillRow({
+    required String species,
+    required String name,
+    required String block,
+    required int row,
+    required int count,
+    int start = 1,
+    String? variety,
+  }) {
+    var placedN = 0, created = 0, skipped = 0;
+    _pd.transaction(() {
+      final free = [for (final p in unplaced()) if (p.species == species) p];
+      for (var pos = start; pos < start + count; pos++) {
+        if (atSpot(block, row, pos) != null) {
+          skipped++;
+          continue;
+        }
+        if (free.isNotEmpty) {
+          final p = free.removeAt(0)
+            ..block = block
+            ..rowNo = row
+            ..positionNo = pos;
+          if (variety != null) p.variety = variety;
+          update(p);
+          placedN++;
+        } else {
+          insert(Plant(
+              id: newId(), name: name, species: species, dateAdded: clockNow(),
+              block: block, rowNo: row, positionNo: pos, variety: variety));
+          created++;
+        }
+      }
+    });
+    return (placed: placedN, created: created, skipped: skipped);
+  }
+
+  /// آخر فحص لكل شجرة: (الصنف، الحالة).
+  Map<String, ({String classId, ScanStatus status})> latestScans() => {
+        for (final r in _pd.db.select('SELECT plant_id, disease_name, status, MAX(scan_date) d FROM scans'
+            ' WHERE deleted_at IS NULL GROUP BY plant_id'))
+          r['plant_id'] as String: (classId: r['disease_name'] as String, status: ScanStatus.values.byName(r['status'] as String)),
+      };
 
   /// الرقم الجاي بهالنوع (أكبر رقم + 1).
   int nextNumber(String species) =>
@@ -331,6 +426,7 @@ class PlantRepository implements Repository<Plant> {
 
   @override
   Plant update(Plant p) {
+    _checkSpot(p);
     p.updatedAt = clockNow();
     if (!_pd.updateRow('plants', p.toRow())) throw StateError('No plant ${p.id}');
     return p;

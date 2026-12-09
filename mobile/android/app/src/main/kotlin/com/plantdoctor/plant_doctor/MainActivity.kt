@@ -9,6 +9,9 @@ import android.os.Build
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
 /**
  * الجزء الخاص بـ Android من التطبيق. بيتواصل مع Dart عن طريق قناة "plant_doctor/native":
@@ -17,6 +20,8 @@ import io.flutter.plugin.common.MethodChannel
  * - getFilesDir: مجلد التطبيق الخاص، منحفظ فيه سجل الفحوصات.
  * - scheduleCareNotifications / requestNotificationPermission: إشعارات التذكيرات (CareNotifier.kt).
  * - openUrl: بيفتح رابط بالمتصفح.
+ * - scanQr: بيمسح ملصق QR (ماسح Google الجاهز) وبيرجّع النص، أو null إذا المستخدم لغى.
+ * - printPages: بيطبع صفحات الملصقات (PNG بحجم A4)، أو بيحفظها PDF (LabelPrinter.kt).
  * - sharedImage (من Android لـ Dart): صورة انشاركت والتطبيق مفتوح.
  */
 class MainActivity : FlutterActivity() {
@@ -50,6 +55,13 @@ class MainActivity : FlutterActivity() {
                             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.argument<String>("url"))))
                             result.success(true)
                         }
+                        "scanQr" -> scanQr(result)
+                        "printPages" -> {
+                            @Suppress("UNCHECKED_CAST")
+                            val pages = call.argument<List<ByteArray>>("pages") ?: emptyList()
+                            LabelPrinter.print(this@MainActivity, call.argument<String>("name") ?: "labels", pages)
+                            result.success(true)
+                        }
                         else -> result.notImplemented()
                     }
                 } catch (e: Exception) {
@@ -57,6 +69,17 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+    }
+
+    private fun scanQr(result: MethodChannel.Result) {
+        val options = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+            .enableAutoZoom()
+            .build()
+        GmsBarcodeScanning.getClient(this, options).startScan()
+            .addOnSuccessListener { result.success(it.rawValue) }
+            .addOnCanceledListener { result.success(null) }
+            .addOnFailureListener { e -> result.error("SCAN", e.message, null) }
     }
 
     /** إذن الإشعارات (Android 13+ بيسأل المستخدم). بيرجّع true إذا مسموح. */

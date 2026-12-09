@@ -86,6 +86,12 @@ class Plant {
     this.notes,
     this.isFavorite = false,
     this.archivedAt,
+    this.block,
+    this.rowNo,
+    this.positionNo,
+    this.variety,
+    this.confirmedClass,
+    this.confirmedAt,
     DateTime? updatedAt,
   }) : updatedAt = updatedAt ?? clockNow();
 
@@ -101,10 +107,32 @@ class Plant {
         isFavorite: _bool(r['is_favorite']),
         updatedAt: parseTs(r['updated_at']! as String),
         archivedAt: parseTsOrNull(r['archived_at']),
+        block: r['block'] as String?,
+        rowNo: r['row_no'] as int?,
+        positionNo: r['position_no'] as int?,
+        variety: r['variety'] as String?,
+        confirmedClass: r['confirmed_class'] as String?,
+        confirmedAt: parseTsOrNull(r['confirmed_at']),
       );
 
   final String id;
   String name;
+
+  /// مكان الشجرة بالأرض: القطعة (A، B...)، الصف، ورقمها بالصف. الكل سوا أو ولا شي.
+  String? block;
+  int? rowNo;
+  int? positionNo;
+
+  /// الصنف (غولدن، ستاركن...).
+  String? variety;
+
+  /// التشخيص اللي أكّده المزارع (رقم صنف متل Apple___Apple_scab)، ووقتها. الموديل ممكن يغلط،
+  /// فالحالة الرسمية للشجرة هي هاي، مش آخر فحص.
+  String? confirmedClass;
+  DateTime? confirmedAt;
+
+  /// "B-03-12"، أو null إذا الشجرة مش محطوطة بمكان.
+  String? get fieldCode => fieldCodeOf(block, rowNo, positionNo);
   final String species;
 
   /// بالأرشيف (من قبل ما تتجهّز المزرعة)، أو null = نبتة من المزرعة.
@@ -131,7 +159,39 @@ class Plant {
         'is_favorite': _int(isFavorite),
         'updated_at': ts(updatedAt),
         'archived_at': tsOrNull(archivedAt),
+        'block': block,
+        'row_no': rowNo,
+        'position_no': positionNo,
+        'variety': variety,
+        'confirmed_class': confirmedClass,
+        'confirmed_at': tsOrNull(confirmedAt),
       };
+}
+
+/// رمز المكان: القطعة-الصف-الموقع (B-03-12). نفس القاعدة بالكمبيوتر (field_code).
+String? fieldCodeOf(String? block, int? row, int? pos) {
+  if (block == null || row == null || pos == null) return null;
+  String p(int n) => n.toString().padLeft(2, '0');
+  return '$block-${p(row)}-${p(pos)}';
+}
+
+/// القطعة بالشكل اللي بينحفظ: بلا فراغات وبالحرف الكبير (b → B)، أو null.
+String? normalizeBlock(String? s) {
+  final v = (s ?? '').trim().replaceAll(RegExp(r'[\s-]+'), '').toUpperCase();
+  return v.isEmpty ? null : (v.length > 8 ? v.substring(0, 8) : v);
+}
+
+/// اللي بينكتب بالـ QR على الشجرة: plantdoctor:plant:ID. الـ id نفسه عالتلفون والكمبيوتر والسحابة.
+const plantQrPrefix = 'plantdoctor:plant:';
+
+String plantQr(Plant p) => '$plantQrPrefix${p.id}';
+
+/// الـ id من نص QR، أو null إذا مش ملصق شجرة.
+String? plantIdFromQr(String text) {
+  final t = text.trim();
+  if (!t.startsWith(plantQrPrefix)) return null;
+  final id = t.substring(plantQrPrefix.length).toLowerCase();
+  return RegExp(r'^[0-9a-f-]{36}$').hasMatch(id) ? id : null;
 }
 
 /// المزارع ومزرعته (حساب المزارع). صف واحد، بيتزامن مع الحساب السحابي.

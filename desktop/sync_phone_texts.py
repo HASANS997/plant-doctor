@@ -39,6 +39,9 @@ KEYS = [
     "reminderWater", "reminderFertilize", "reminderTreat", "reminderCheck", "reminderRepeat", "everyDay",
     "everyNDays", "once", "dueToday", "dueTomorrow", "dueInDays", "overdue", "markDone", "otherPlant", "save",
     "delete", "cancel", "undo", "scanDeleted", "scheduleReminder",
+    # مكان الشجرة بالأرض، الصنف، التشخيص المؤكّد
+    "treeSpot", "fieldBlock", "fieldRow", "fieldPos", "variety", "spotTaken", "spotIncomplete", "confirmedDx",
+    "notConfirmed", "confirmDx", "clearDxConfirm", "lastScanSays",
     # المزامنة السحابية
     "syncTitle", "syncSynced", "syncSyncing", "syncOffline", "syncError", "syncSignedOut", "syncLast", "syncNever",
     "syncPending", "syncNow", "syncSignIn", "syncCreate", "syncSignOut", "syncEmail", "syncPassword", "syncUrl", "syncKey",

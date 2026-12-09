@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'app_services.dart';
 import 'data/database.dart';
+import 'field_page.dart';
 import 'history_page.dart';
 import 'plant_actions.dart';
 import 'plant_names.dart';
@@ -94,7 +95,11 @@ class _PlantPageState extends State<PlantPage> {
       context,
       MaterialPageRoute<void>(
         builder: (_) => ScanDetailPage(
-            scan: s, predictions: preds, data: _data, info: widget.services.info, lang: widget.lang,
+            scan: s,
+            predictions: preds,
+            data: _data,
+            info: widget.services.info,
+            lang: widget.lang,
             onRescan: widget.services.rescan),
       ),
     );
@@ -148,7 +153,10 @@ class _PlantPageState extends State<PlantPage> {
     final trend = _data.stats.plantTrend(plant.id);
     final treatments = _data.treatments.forPlant(plant.id);
     final scans = _data.scans.forPlant(plant.id);
-    final reminders = [for (final r in _data.reminders.forPlant(plant.id)) if (r.isEnabled) r];
+    final reminders = [
+      for (final r in _data.reminders.forPlant(plant.id))
+        if (r.isEnabled) r
+    ];
 
     return Scaffold(
       appBar: AppBar(
@@ -162,8 +170,15 @@ class _PlantPageState extends State<PlantPage> {
               _refresh();
             },
           ),
+          IconButton(
+            icon: const Icon(Icons.qr_code_2),
+            tooltip: t('printLabels'),
+            onPressed: () => Navigator.push(
+                context, MaterialPageRoute<void>(builder: (_) => LabelsPage(data: _data, lang: lang, only: [plant]))),
+          ),
           IconButton(icon: const Icon(Icons.edit_outlined), tooltip: t('editPlant'), onPressed: () => _edit(plant)),
-          IconButton(icon: const Icon(Icons.delete_outline), tooltip: t('deletePlant'), onPressed: () => _delete(plant)),
+          IconButton(
+              icon: const Icon(Icons.delete_outline), tooltip: t('deletePlant'), onPressed: () => _delete(plant)),
         ],
       ),
       body: ListView(
@@ -181,20 +196,38 @@ class _PlantPageState extends State<PlantPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(widget.services.plantName(plant.species, lang), style: theme.textTheme.titleMedium),
+                      Text(
+                          [widget.services.plantName(plant.species, lang), if (plant.variety != null) plant.variety!]
+                              .join(' · '),
+                          style: theme.textTheme.titleMedium),
+                      if (plant.fieldCode != null)
+                        Text('▦ ${plant.fieldCode}',
+                            style: theme.textTheme.titleSmall
+                                ?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800)),
                       if (plant.location != null)
-                        Text('📍 ${plant.location}', style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                        Text('📍 ${plant.location}',
+                            style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
                       Text(t('scansCount').replaceAll('{n}', '${scans.length}'),
                           style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
                       if (plant.notes != null) ...[
                         const SizedBox(height: 4),
-                        Text(plant.notes!, maxLines: 3, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall),
+                        Text(plant.notes!,
+                            maxLines: 3, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall),
                       ],
                     ],
                   ),
                 ),
               ],
             ),
+          ),
+
+          // التشخيص المؤكّد: الحالة الرسمية للشجرة (المزارع أكّدها)، مش بس آخر فحص
+          _ConfirmedCard(
+            plant: plant,
+            services: widget.services,
+            lastScan: scans.where((s) => s.status != ScanStatus.uncertain).firstOrNull,
+            lang: lang,
+            onChanged: _refresh,
           ),
 
           // الصحة مع الوقت
@@ -250,7 +283,8 @@ class _PlantPageState extends State<PlantPage> {
                           Text(formatTime(e.date).split('  ').first, style: theme.textTheme.labelSmall),
                           if (e.health != null)
                             Text(t('healthScore').replaceAll('{n}', e.health!.round().toString()),
-                                style: theme.textTheme.labelSmall?.copyWith(color: healthColor(e.health!, theme.brightness))),
+                                style: theme.textTheme.labelSmall
+                                    ?.copyWith(color: healthColor(e.health!, theme.brightness))),
                         ],
                       ),
                     ),
@@ -280,7 +314,8 @@ class _PlantPageState extends State<PlantPage> {
           if (treatments.isEmpty)
             Text(t('noTreatments'), style: TextStyle(color: scheme.onSurfaceVariant))
           else
-            for (final plan in treatments) TreatmentPlanCard(data: _data, treatment: plan, lang: lang, onChanged: _refresh),
+            for (final plan in treatments)
+              TreatmentPlanCard(data: _data, treatment: plan, lang: lang, onChanged: _refresh),
 
           // الفحوصات
           SectionTitle(t('scans')),
@@ -298,13 +333,15 @@ class _PlantPageState extends State<PlantPage> {
             ),
 
           // التذكيرات
-          SectionTitle(t('reminders'),
-              action: t('addReminder'),
-              onAction: () async {
-                await showReminderSheet(context,
-                    data: _data, services: widget.services, lang: lang, plantId: plant.id, suggested: ReminderType.watering);
-                _refresh();
-              }),
+          SectionTitle(t('reminders'), action: t('addReminder'), onAction: () async {
+            await showReminderSheet(context,
+                data: _data,
+                services: widget.services,
+                lang: lang,
+                plantId: plant.id,
+                suggested: ReminderType.watering);
+            _refresh();
+          }),
           for (final r in reminders)
             ReminderTile(
               reminder: r,
@@ -316,6 +353,60 @@ class _PlantPageState extends State<PlantPage> {
               },
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _ConfirmedCard extends StatelessWidget {
+  const _ConfirmedCard(
+      {required this.plant,
+      required this.services,
+      required this.lastScan,
+      required this.lang,
+      required this.onChanged});
+
+  final Plant plant;
+  final AppServices services;
+  final Scan? lastScan;
+  final String lang;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final confirmed = plant.confirmedClass;
+    final cls = confirmed == null ? null : services.classesById[confirmed];
+    final healthy = confirmed != null && isHealthyClass(confirmed);
+    final color = confirmed == null
+        ? theme.colorScheme.outline
+        : (healthy ? StatusColors.healthy(theme.brightness) : StatusColors.disease(theme.brightness));
+    final lastName = lastScan == null
+        ? null
+        : (services.classesById[lastScan!.diseaseName]?.diseaseName(lang) ?? lastScan!.diseaseName);
+    return Card(
+      child: ListTile(
+        leading: Icon(confirmed == null ? Icons.help_outline : Icons.verified, color: color),
+        title: Text(confirmed == null
+            ? tr(lang, 'notConfirmed')
+            : '${tr(lang, 'confirmedDx')}: ${cls?.diseaseName(lang) ?? confirmed}'),
+        subtitle: Text([
+          if (plant.confirmedAt != null) formatTime(plant.confirmedAt!).split('  ').first,
+          if (lastName != null) tr(lang, 'lastScanSays').replaceAll('{d}', lastName),
+        ].join('  ·  ')),
+        trailing: TextButton(
+          onPressed: () async {
+            if (await confirmDiagnosisSheet(context,
+                data: services.data!,
+                plant: plant,
+                classes: services.classifier.classes,
+                lang: lang,
+                suggested: lastScan?.diseaseName)) {
+              onChanged();
+            }
+          },
+          child: Text(tr(lang, 'confirmDx')),
+        ),
       ),
     );
   }
@@ -384,7 +475,8 @@ class _HealthPainter extends CustomPainter {
 
 /// خطة علاج مع مهامها (علّم اللي خلص)، وقائمة للإلغاء أو المسح.
 class TreatmentPlanCard extends StatelessWidget {
-  const TreatmentPlanCard({super.key, required this.data, required this.treatment, required this.lang, required this.onChanged});
+  const TreatmentPlanCard(
+      {super.key, required this.data, required this.treatment, required this.lang, required this.onChanged});
 
   final PlantDoctorDb data;
   final Treatment treatment;
@@ -435,7 +527,8 @@ class TreatmentPlanCard extends StatelessWidget {
             if (tasks.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 6, right: 12),
-                child: LinearProgressIndicator(value: done / tasks.length, minHeight: 5, borderRadius: BorderRadius.circular(4)),
+                child: LinearProgressIndicator(
+                    value: done / tasks.length, minHeight: 5, borderRadius: BorderRadius.circular(4)),
               ),
             for (final task in tasks)
               CheckboxListTile(
@@ -449,7 +542,8 @@ class TreatmentPlanCard extends StatelessWidget {
                         guardData(context, lang, () => data.treatments.setTaskDone(task, v ?? false));
                         onChanged();
                       },
-                title: Text(task.title, style: task.isCompleted ? const TextStyle(decoration: TextDecoration.lineThrough) : null),
+                title: Text(task.title,
+                    style: task.isCompleted ? const TextStyle(decoration: TextDecoration.lineThrough) : null),
                 subtitle: task.dueDate == null ? null : Text(formatTime(task.dueDate!).split('  ').first),
               ),
             if (treatment.description != null)
@@ -541,7 +635,9 @@ class _CompareProgressPageState extends State<CompareProgressPage> {
                 child: Text(
                   '${diff >= 0 ? '▲' : '▼'} ${diff.abs()}',
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        color: diff >= 0 ? StatusColors.healthy(Theme.of(context).brightness) : StatusColors.disease(Theme.of(context).brightness),
+                        color: diff >= 0
+                            ? StatusColors.healthy(Theme.of(context).brightness)
+                            : StatusColors.disease(Theme.of(context).brightness),
                       ),
                 ),
               ),

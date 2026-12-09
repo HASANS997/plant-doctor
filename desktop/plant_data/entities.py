@@ -135,6 +135,14 @@ class Plant:
     updated_at: datetime = field(default_factory=now)
     plant_no: int = None  # رقم النبتة جوا نوعها (تفاح #1، تفاح #2...)، بينعطى لحاله وقت الإضافة
     archived_at: datetime = None  # بالأرشيف (من قبل ما تتجهّز المزرعة)، أو None = نبتة من المزرعة
+    # مكان الشجرة بالأرض (القطعة، الصف، رقمها بالصف): الكل سوا أو ولا شي. "B-03-12"
+    block: str = None
+    row_no: int = None
+    position_no: int = None
+    variety: str = None  # الصنف (غولدن، ستاركن...)
+    # التشخيص اللي أكّده المزارع (رقم صنف)، ووقتها. الحالة الرسمية للشجرة، مش آخر فحص.
+    confirmed_class: str = None
+    confirmed_at: datetime = None
 
     TABLE = "plants"
 
@@ -144,14 +152,38 @@ class Plant:
                    location=r["location"], date_added=parse_ts(r["date_added"]), notes=r["notes"],
                    is_favorite=bool(r["is_favorite"]), updated_at=parse_ts(r["updated_at"]),
                    plant_no=r["plant_no"] if "plant_no" in r.keys() else None,
-                   archived_at=parse_ts_or_none(r["archived_at"]) if "archived_at" in r.keys() else None)
+                   archived_at=parse_ts_or_none(r["archived_at"]) if "archived_at" in r.keys() else None,
+                   **{k: r[k] for k in ("block", "row_no", "position_no", "variety", "confirmed_class") if k in r.keys()},
+                   confirmed_at=parse_ts_or_none(r["confirmed_at"]) if "confirmed_at" in r.keys() else None)
+
+    @property
+    def field_code(self):
+        return field_code(self.block, self.row_no, self.position_no)
 
     def to_row(self):
         return {"plant_id": self.plant_id, "name": self.name, "species": self.species, "plant_no": self.plant_no,
                 "image_path": self.image_path,
                 "location": self.location, "date_added": ts(self.date_added), "notes": self.notes,
                 "is_favorite": _b(self.is_favorite), "updated_at": ts(self.updated_at),
-                "archived_at": ts_or_none(self.archived_at)}
+                "archived_at": ts_or_none(self.archived_at),
+                "block": self.block, "row_no": self.row_no, "position_no": self.position_no, "variety": self.variety,
+                "confirmed_class": self.confirmed_class, "confirmed_at": ts_or_none(self.confirmed_at)}
+
+
+def field_code(block, row, pos):
+    """رمز المكان: القطعة-الصف-الموقع (B-03-12)، أو None. نفس fieldCodeOf بالموبايل."""
+    if block is None or row is None or pos is None:
+        return None
+    return f"{block}-{row:02d}-{pos:02d}"
+
+
+def normalize_block(s):
+    """القطعة بلا فراغات وبالحرف الكبير (b → B)، أو None. نفس normalizeBlock بالموبايل."""
+    v = re.sub(r"[\s-]+", "", (s or "").strip()).upper()
+    return v[:8] or None
+
+
+PLANT_QR_PREFIX = "plantdoctor:plant:"
 
 
 @dataclass

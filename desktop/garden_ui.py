@@ -4,6 +4,7 @@
 خطط العلاج ومهامها، والتذكيرات مع اقتراحات ذكية. كل شي بينقرا ويتكتب من الداتابيز المشتركة (plant_data)،
 والأرقام من plant_data/insights.py، والواجهة هون بس.
 """
+import json
 import os
 from datetime import timedelta
 
@@ -12,7 +13,11 @@ import pandas
 
 import ui_style
 from plant_data import Plant, Reminder, date_only, every_days_rule, insights, now
-from plant_data.entities import is_auto_name, plant_title
+from plant_data.entities import is_auto_name, normalize_block, plant_title
+from plant_data.repository import SpotTakenError
+
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "class_names.json"), encoding="utf-8") as _f:
+    CLASS_IDS = json.load(_f)
 
 STATUS_KEY = {"healthy": "statusHealthy", "active": "scanActive", "treating": "scanTreating",
               "resolved": "scanResolved", "uncertain": "scanUncertain"}
@@ -141,6 +146,13 @@ class Garden:
                         with gr.Row():
                             self.name = gr.Textbox(label=t("plantNickname"), max_lines=1)
                             self.location = gr.Textbox(label=t("plantLocation"), max_lines=1)
+                        # الصنف ومكان الشجرة بالأرض (القطعة، الصف، رقمها) والتشخيص اللي أكّده المزارع
+                        with gr.Row():
+                            self.variety = gr.Textbox(label=t("variety"), max_lines=1, scale=2)
+                            self.block = gr.Textbox(label=t("fieldBlock"), max_lines=1, max_length=8, scale=1)
+                            self.row_no = gr.Number(label=t("fieldRow"), minimum=1, precision=0, scale=1)
+                            self.pos_no = gr.Number(label=t("fieldPos"), minimum=1, precision=0, scale=1)
+                        self.confirmed = gr.Dropdown(label=t("confirmedDx"), interactive=True, filterable=False)
                         self.notes = gr.Textbox(label=t("plantNotes"), lines=2)
                         self.fav = gr.Checkbox(label=t("favorite"))
                         with gr.Row():
@@ -409,7 +421,12 @@ class Garden:
                       f'{ui_style.esc(self.class_label(latest.disease_name, lg))}')
         rows = [f"<h3>{'★ ' if plant.is_favorite else ''}{ui_style.esc(self.title(plant, lg))}</h3>",
                 f"<div>🌱 {ui_style.esc(self.plant_label(plant.species, lg))}"
+                + (f" · {ui_style.esc(plant.variety)}" if plant.variety else "")
+                + (f" · ▦ <b>{ui_style.esc(plant.field_code)}</b>" if plant.field_code else "")
                 + (f" · 📍 {ui_style.esc(plant.location)}" if plant.location else "") + "</div>",
+                (f'<div><span class="pd-chip pd-k-{"healthy" if plant.confirmed_class.endswith("___healthy") else "disease"}">'
+                 f'✔ {ui_style.esc(tx(lg, "confirmedDx"))}</span> {ui_style.esc(self.class_label(plant.confirmed_class, lg))}</div>'
+                 if plant.confirmed_class else f"<div>{ui_style.esc(tx(lg, 'notConfirmed'))}</div>"),
                 f"<div>{status}</div>" if status else "",
                 f"<div>{ui_style.esc(tx(lg, 'scansCount', n=len(scans)) or len(scans))}"
                 + (f" · {ui_style.esc(tx(lg, 'lastScan', t=local_date(latest.scan_date)))}" if latest else "") + "</div>",
@@ -421,6 +438,15 @@ class Garden:
         out[self.location] = gr.update(value=plant.location or "", label=tx(lg, "plantLocation"))
         out[self.notes] = gr.update(value=plant.notes or "", label=tx(lg, "plantNotes"))
         out[self.fav] = gr.update(value=plant.is_favorite, label=tx(lg, "favorite"))
+        out[self.variety] = gr.update(value=plant.variety or "", label=tx(lg, "variety"))
+        out[self.block] = gr.update(value=plant.block or "", label=tx(lg, "fieldBlock"))
+        out[self.row_no] = gr.update(value=plant.row_no, label=tx(lg, "fieldRow"))
+        out[self.pos_no] = gr.update(value=plant.position_no, label=tx(lg, "fieldPos"))
+        own = [c for c in CLASS_IDS if c.split("___")[0] == plant.species]
+        own.sort(key=lambda c: not c.endswith("___healthy"))
+        out[self.confirmed] = gr.update(
+            choices=[(tx(lg, "notConfirmed"), "")] + [(self.class_label(c, lg), c) for c in own],
+            value=plant.confirmed_class or "", label=tx(lg, "confirmedDx"))
 
         # التقدّم: الأقدم أول، المقارنة افتراضياً أول وآخر صورة
         recs = pd.progress.for_plant(pid)
@@ -524,7 +550,8 @@ class Garden:
 
     def outputs(self):
         return [self.plant, self.empty, self.body, self.photo, self.header, self.trend, self.edit_acc,
-                self.name, self.location, self.notes, self.fav, self.save_btn, self.del_btn, self.confirm_btn,
+                self.name, self.location, self.notes, self.fav, self.variety, self.block, self.row_no, self.pos_no,
+                self.confirmed, self.save_btn, self.del_btn, self.confirm_btn,
                 self.prog_acc, self.recovery, self.prog, self.prog_del, self.before, self.after, self.compare,
                 self.prog_img, self.prog_score, self.prog_notes, self.prog_btn,
                 self.tr_acc, self.tr, self.tr_bar, self.tr_info, self.tasks, self.step_title, self.step_due,
@@ -608,19 +635,33 @@ class Garden:
         self.count_species.input(lambda sp: pd.plants.counts_by_species().get(sp, 0),
                                  inputs=[self.count_species], outputs=[self.count_num])
 
-        def save(pid, name, location, notes, fav, lg):
+        def save(pid, name, location, notes, fav, variety, block, row_no, pos_no, confirmed, lg):
             name = (name or "").strip()
 
             def body():
                 p = pd.plants.get(pid)
+                b = normalize_block(block)
+                r = int(row_no) if row_no not in (None, "") else None
+                ps = int(pos_no) if pos_no not in (None, "") else None
+                if len({b is None, r is None, ps is None}) > 1:
+                    return f"⚠️ {tx(lg, 'spotIncomplete')}"
                 p.name = name or self.plant_label(p.species, lg)  # الاسم اختياري
                 p.location, p.notes, p.is_favorite = (location or "").strip() or None, \
                     (notes or "").strip() or None, bool(fav)
-                pd.plants.update(p)
+                p.variety = (variety or "").strip() or None
+                p.block, p.row_no, p.position_no = b, r, ps
+                if (confirmed or None) != p.confirmed_class:
+                    p.confirmed_class = confirmed or None
+                    p.confirmed_at = now() if p.confirmed_class else None
+                try:
+                    pd.plants.update(p)
+                except SpotTakenError as e:
+                    return f"⚠️ {tx(lg, 'spotTaken', p=self.title(e.other, lg))}"
                 return f"✅ {tx(lg, 'save')}"
             return self.render(pid, lg, self._guarded(lg, body))
 
-        on(self.save_btn.click, save, [self.plant, self.name, self.location, self.notes, self.fav, lang])
+        on(self.save_btn.click, save, [self.plant, self.name, self.location, self.notes, self.fav, self.variety,
+                                       self.block, self.row_no, self.pos_no, self.confirmed, lang])
         self.del_btn.click(lambda lg: (gr.update(visible=True), f"⚠️ {tx(lg, 'deletePlantConfirm')}"),
                            inputs=[lang], outputs=[self.confirm_btn, self.note])
         on(self.confirm_btn.click, lambda pid, lg: self.render(None, lg, self._guarded(lg, lambda: pd.plants.delete(pid))),

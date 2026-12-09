@@ -10,7 +10,7 @@ import time
 from contextlib import contextmanager
 from datetime import timedelta
 
-from .entities import (FarmProfile, Plant, PlantProgress, Reminder, Scan, Treatment, TreatmentTask, apply_plant_species, date_only,
+from .entities import (FarmProfile, Plant, PlantProgress, Reminder, Scan, Treatment, TreatmentTask, apply_plant_species, date_only, normalize_block,
                        now, ts)
 from .schema import SchemaSpec, check_row, load_migrations, migrate
 
@@ -275,8 +275,43 @@ class ImageStore:
 
 
 # ------------------------------------------------------------------ النباتات
+class SpotTakenError(ValueError):
+    """في شجرة تانية بهالمكان."""
+
+    def __init__(self, other):
+        super().__init__(f"Spot {other.field_code} is taken by {other.plant_id}")
+        self.other = other
+
+
 class PlantRepository(Repository):
     table, entity = "plants", Plant
+
+    def _check_spot(self, p):
+        """القطعة والصف والموقع سوا أو ولا شي، وما في شجرتين (من المزرعة) بنفس المكان."""
+        p.block = normalize_block(p.block)
+        parts = [p.block is not None, p.row_no is not None, p.position_no is not None]
+        if any(parts) and not all(parts):
+            raise ValueError("block, row and position go together")
+        if p.field_code is None or p.archived_at is not None:
+            return
+        other = self.at_spot(p.block, p.row_no, p.position_no)
+        if other is not None and other.plant_id != p.plant_id:
+            raise SpotTakenError(other)
+
+    def at_spot(self, block, row, pos):
+        rs = self.pd.select("SELECT * FROM plants WHERE block = ? AND row_no = ? AND position_no = ? AND archived_at IS NULL"
+                            " ORDER BY rowid LIMIT 1", (normalize_block(block), row, pos))
+        return Plant.from_row(rs[0]) if rs else None
+
+    def update(self, e):
+        self._check_spot(e)
+        return super().update(e)
+
+    def set_confirmed(self, p, class_id):
+        """المزارع أكّد التشخيص (رقم صنف)، أو None = شيل التأكيد."""
+        p.confirmed_class = class_id or None
+        p.confirmed_at = now() if p.confirmed_class else None
+        return self.update(p)
 
     def all(self):
         """المفضّلة أول، وبعدين حسب آخر فحص."""
@@ -300,6 +335,7 @@ class PlantRepository(Repository):
         with self.pd.transaction():
             if e.plant_no is None:
                 e.plant_no = self.next_number(e.species)
+            self._check_spot(e)
             return super().insert(e)
 
     def next_number(self, species):

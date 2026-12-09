@@ -33,6 +33,13 @@ class NativeBridge {
     }
   }
 
+  /// بيمسح ملصق QR. بيرجّع النص، أو null إذا لغى. بيرمي خطأ إذا الماسح مش موجود عالتلفون.
+  static Future<String?> scanQr() => _channel.invokeMethod<String>('scanQr');
+
+  /// بيفتح شاشة الطباعة لصفحات A4 (PNG)، وفيها "حفظ كـ PDF".
+  static Future<void> printPages(String name, List<Uint8List> pages) =>
+      _channel.invokeMethod<bool>('printPages', {'name': name, 'pages': pages});
+
   /// بيتنادى لما تنشارك صورة والتطبيق مفتوح.
   static void onSharedImage(void Function(Uint8List bytes) handler) {
     _channel.setMethodCallHandler((call) async {

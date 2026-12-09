@@ -47,3 +47,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // ماسح QR الجاهز من Google Play services (ملصقات الشجر). ما بيحتاج إذن الكاميرا.
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+}

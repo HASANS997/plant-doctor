@@ -157,8 +157,14 @@ class _HistoryPageState extends State<HistoryPage> {
     final all = _data.scans.all();
     // فحوصات المزرعة بتبيّن عادةً، وفحوصات النباتات القديمة (الأرشيف) بس لما تختار "الأرشيف"
     final archivedIds = {for (final p in _data.plants.archived()) p.id};
-    final archive = [for (final s in all) if (archivedIds.contains(s.plantId)) s];
-    final every = [for (final s in all) if (!archivedIds.contains(s.plantId)) s];
+    final archive = [
+      for (final s in all)
+        if (archivedIds.contains(s.plantId)) s
+    ];
+    final every = [
+      for (final s in all)
+        if (!archivedIds.contains(s.plantId)) s
+    ];
     // فلتر: النبتة (مع عدد فحوصاتها) والمرض عند هالنبتة. إذا النبتة/المرض ما عاد إلن فحوصات، منرجع للكل
     final plantCounts = countBy(every, (s) => s.plantId);
     if (_plant == archiveFilter ? archive.isEmpty : !plantCounts.any((e) => e.key == _plant)) _plant = '';
@@ -208,7 +214,8 @@ class _HistoryPageState extends State<HistoryPage> {
                           options: [
                             MapEntry('', '${t('filterAll')} (${every.length})'),
                             for (final e in plantCounts) MapEntry(e.key, '${plantLabel(e.key)} (${e.value})'),
-                            if (archive.isNotEmpty) MapEntry(archiveFilter, '${t('filterArchive')} (${archive.length})'),
+                            if (archive.isNotEmpty)
+                              MapEntry(archiveFilter, '${t('filterArchive')} (${archive.length})'),
                           ],
                           onChanged: (v) => setState(() {
                             _plant = v;
@@ -465,7 +472,10 @@ class _ScanDetailPageState extends State<ScanDetailPage> {
   /// النتايج بترتيب الفحص المحفوظ (بيتغيّر لما ينتقل لنبتة من نوع تاني).
   List<Prediction> _ordered(Scan scan) {
     final byId = {for (final p in widget.predictions) p.cls.id: p};
-    final out = [for (final x in scan.predictions) if (byId[x.classId] != null) byId[x.classId]!];
+    final out = [
+      for (final x in scan.predictions)
+        if (byId[x.classId] != null) byId[x.classId]!
+    ];
     return out.isEmpty ? widget.predictions : out;
   }
 
@@ -528,6 +538,21 @@ class _ScanDetailPageState extends State<ScanDetailPage> {
                   onPressed: () => _changePlant(scan, best.cls),
                 ),
               Chip(label: Text(t(scanStatusKey[scan.status]!))),
+              // المزارع بيأكّد التشخيص للشجرة (حالتها الرسمية، مش بس تخمين الموديل)
+              if (plant != null && plant.species == best.cls.plantId && scan.status != ScanStatus.uncertain)
+                plant.confirmedClass == best.cls.id
+                    ? Chip(avatar: const Icon(Icons.verified, size: 18), label: Text(t('confirmedDx')))
+                    : ActionChip(
+                        avatar: const Icon(Icons.verified_outlined, size: 18),
+                        label: Text(t('confirmThis')),
+                        onPressed: () {
+                          if (guardData(context, lang, () => data.plants.setConfirmed(plant, best.cls.id)) != null) {
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                content: Text(t('dxConfirmed').replaceAll('{p}', PlantNames.title(plant, lang)))));
+                            setState(() {});
+                          }
+                        },
+                      ),
               if (scan.thermalImagePath != null)
                 FilterChip(
                   avatar: const Icon(Icons.thermostat, size: 18),
