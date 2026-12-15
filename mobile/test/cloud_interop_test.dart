@@ -48,7 +48,7 @@ void main() {
     switch (step) {
       case 'phone_1': // 1, 3: نبتة وفحص (مع الحرارية) وخطة علاج على الموبايل
         expect(await sync.signIn(s['email'] as String, s['password'] as String, create: true), 'ok');
-        final plant = addPlant(pd, 'Basil', name: 'Phone basil');
+        final plant = addPlant(pd, 'Tomato', name: 'Phone basil');
         plant.location = 'Kitchen';
         plant.notes = 'from the phone';
         pd.plants.update(plant);
