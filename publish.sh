@@ -33,7 +33,8 @@ MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-24.04 -- bash -c "cd $DESKTOP_SRC && tar cf
 echo "==> 3/4 Copying the launcher and documents"
 rm -rf launcher && mkdir launcher
 cp "$LAUNCHER_SRC"/PlantDoctorLauncher.cs "$LAUNCHER_SRC"/build.bat "$LAUNCHER_SRC"/plant_doctor.ico "$LAUNCHER_SRC"/splash.png launcher/
-for f in Bitki_Doktoru_Bitirme_Raporu_v2.pdf Bitki_Doktoru_Bitirme_Raporu_v2.docx Bitki_Doktoru_Sunum.pdf; do
+for f in Bitki_Doktoru_Bitirme_Raporu_v2.pdf Bitki_Doktoru_Bitirme_Raporu_v2.docx \
+         Bitki_Doktoru_Bitirme_Raporu_v3.pdf Bitki_Doktoru_Bitirme_Raporu_v3.docx Bitki_Doktoru_Sunum.pdf; do
   [ -f "$DOCS_SRC/$f" ] && cp "$DOCS_SRC/$f" docs/
 done
 
