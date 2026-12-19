@@ -1,0 +1,6 @@
+# only for tests/supabase_local.py (own venv: .sync_test/venv). PostgREST 16.5 is a separate program.
+fasteners==0.20
+pgserver==0.1.4
+platformdirs==4.14.0
+psutil==7.2.2
+psycopg2-binary==2.9.13

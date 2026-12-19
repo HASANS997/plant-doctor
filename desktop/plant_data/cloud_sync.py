@@ -168,6 +168,28 @@ class CloudSync:
             gone = before - self.pd.images.referenced_paths()
         self.pd.images.delete_unreferenced(gone)
 
+    # ------------------------------------------------------------ مسح وتعديل على نفس السجل: الأحدث بيربح
+    def _kept(self, table, row, dead):
+        """هل أبو السجل (CASCADE) رجع بعد ما انمسح بهالوقت بالذات؟ يعني هالسجل انمسح معه، ولازم يرجع معه."""
+        return any(row.get(name) and self._meta(f"sync_kept:{f['references']}:{row[name]}") == dead
+                   for name, f in self._fields(table).items()
+                   if f.get("references") and f.get("on_delete") == "cascade")
+
+    def _undelete(self, table, crow, dead, report):
+        """انمسح هون، بس بالسحابة تعديل أحدث من المسح (أو أبوه رجع): منرجّعه هون بدل ما نمسحه هونيك."""
+        rid = crow[self._key(table)]
+        if parse_ts(crow["updated_at"]) > parse_ts(dead):
+            self._conflict(table, rid, "remote", local={self._key(table): rid, "deleted_at": dead}, remote=crow)
+            report["conflicts"] += 1
+        self._dequeue(table, rid)
+        try:
+            self._apply_upsert(table, crow)
+        except sqlite3.IntegrityError as e:  # أبوه ممسوح: بينمسح معه (بوقت جديد)
+            self._parent_missing(table, crow, e, report)
+            return
+        self._meta(f"sync_kept:{table}:{rid}", dead)
+        self._record(table, rid, crow)
+
     # ------------------------------------------------------------ الحساب
     def check_account(self):
         """أول مزامنة بحساب (أو حساب تاني): كل البيانات المحلية بتنرفع لهالحساب."""
@@ -293,6 +315,20 @@ class CloudSync:
         item = items[0] if items else None
         local = self.pd.row_by_id(table, rid)
         if crow.get("tombstoned_at"):
+            dead = ts(parse_ts(crow["tombstoned_at"]))
+            if local is not None:
+                newer = bool(item) and item["op"] == "upsert" and parse_ts(local["updated_at"]) > parse_ts(dead)
+                if newer or self._kept(table, local, dead):  # تعديلنا أحدث من المسح: بيضل، وبيرجّع السجل بالرفع
+                    if newer:
+                        self._conflict(table, rid, "local", local=local, remote=crow)
+                        report["conflicts"] += 1
+                    else:
+                        self.pd.execute(f"UPDATE {table} SET updated_at = ? WHERE {key} = ?",
+                                        (ts(max(now(), parse_ts(dead) + timedelta(milliseconds=1))), rid))
+                    self._meta(f"sync_kept:{table}:{rid}", dead)
+                    self._record(table, rid, crow)
+                    report["pulled"] += 1
+                    return
             if local is not None and item and item["op"] == "upsert" and not self._same_content(table, local, crow):
                 self._conflict(table, rid, "remote", local=local, remote=crow)  # تعديلنا خسر قدّام المسح
                 report["conflicts"] += 1
@@ -303,7 +339,12 @@ class CloudSync:
             report["pulled"] += 1
             return
         if item:
-            if item["op"] == "delete":  # انمسح هون وانعدّل هونيك: المسح بيربح وبينرفع بعد شوي
+            if item["op"] == "delete":
+                if parse_ts(crow["updated_at"]) > parse_ts(item["queued_at"]):  # التعديل هونيك أحدث من مسحنا
+                    self._undelete(table, crow, item["queued_at"], report)
+                    report["pulled"] += 1
+                    return
+                # مسحنا أحدث: بيربح وبينرفع بعد شوي
                 self._conflict(table, rid, "local", remote=crow)
                 report["conflicts"] += 1
                 self._record(table, rid, crow)
@@ -426,7 +467,7 @@ class CloudSync:
                 self._retry(item, CloudError("not saved"))
                 report["failed"] += 1
                 continue
-            if crow.get("tombstoned_at"):  # انمسح بجهاز تاني: المسح بيربح، وتعديلنا بينحفظ بالتعارضات
+            if crow.get("tombstoned_at"):  # انمسح بجهاز تاني بعد تعديلنا: المسح بيربح، وتعديلنا بينحفظ بالتعارضات
                 self._conflict(table, rid, "remote", local=local, remote=crow)
                 report["conflicts"] += 1
                 self._apply_delete(table, rid)
@@ -457,14 +498,13 @@ class CloudSync:
             if not exists:
                 self._dequeue(table, rid, item["queued_at"])
                 return
-        tomb = self.pd.select("SELECT deleted_at FROM deleted_records WHERE table_name = ? AND record_id = ?", (table, rid))
-        when = tomb[0]["deleted_at"] if tomb else item["queued_at"]
+        when = item["queued_at"]  # وقت المسح نفسه (نفس deleted_records)، مش وقت الرفع
         try:
             current = self.client.select(table, {key: f"eq.{rid}"})
-            if current and not current[0].get("tombstoned_at") and parse_ts(current[0]["updated_at"]) > parse_ts(when):
-                # تعديل بجهاز تاني بعد ما انمسح هون: المسح بيربح، بس التعديل بينحفظ
-                self._conflict(table, rid, "local", remote=current[0])
-                report["conflicts"] += 1
+            alive = bool(current) and not current[0].get("tombstoned_at")
+            if alive and (parse_ts(current[0]["updated_at"]) > parse_ts(when) or self._kept(table, current[0], when)):
+                self._undelete(table, current[0], when, report)  # مسح قديم ما بيمحي تعديل أحدث منه
+                return
             got = self.client.patch(table, {key: f"eq.{rid}"}, {"tombstoned_at": when, "updated_at": when})
         except Offline:
             raise
@@ -473,6 +513,9 @@ class CloudSync:
         except CloudError as e:
             self._retry(item, e)
             report["failed"] += 1
+            return
+        if got and not got[0].get("tombstoned_at"):  # وصل تعديل أحدث بين السؤال والمسح، والسيرفر رفض المسح
+            self._undelete(table, got[0], when, report)
             return
         if got:
             self._record(table, rid, got[0])

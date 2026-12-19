@@ -42,22 +42,22 @@ class Dashboard:
         self.stats_title = gr.Markdown(f"### 📈 {t('statsTitle')}")
         with gr.Row():
             self.trend = gr.LinePlot(x="day", y="health", y_lim=[0, 100], height=260, label=t("healthTrend"),
-                                     x_title=" ", y_title="%", tooltip="all")
+                                     x_title=" ", y_title="%", x_label_angle=-30, tooltip="all")
             self.diseases = gr.BarPlot(x="disease", y="count", height=260, label=t("commonDiseases"),
                                        x_title=" ", y_title=t("colCount"), sort="-y", x_label_angle=-30, tooltip="all")
         with gr.Row():
-            self.monthly = gr.BarPlot(x="month", y="count", color="kind", height=260, label=t("chartMonthly"),
+            self.monthly = gr.BarPlot(x="month", y="count", color="kind", color_title=" ", height=260, label=t("chartMonthly"),
                                       x_title=" ", y_title=t("colCount"), tooltip="all",
                                       color_map=None)
-            self.states = gr.BarPlot(x="state", y="count", color="state", height=260, label=t("chartStates"),
+            self.states = gr.BarPlot(x="state", y="count", color="state", color_title=" ", height=260, label=t("chartStates"),
                                      x_title=" ", y_title=t("colCount"), tooltip="all")
         with gr.Row():
             self.treat = gr.BarPlot(x="plan", y="done", height=260, label=t("chartTreatments"), x_title=" ",
                                     y_title="%", y_lim=[0, 100], x_label_angle=-20, tooltip="all")
             with gr.Column():
                 self.rec_plant = gr.Dropdown(label=t("recoveryOverTime"), interactive=True, filterable=False)
-                self.recovery = gr.LinePlot(x="date", y="health", color="source", y_lim=[0, 100], height=210,
-                                            show_label=False, x_title=" ", y_title="%", tooltip="all")
+                self.recovery = gr.LinePlot(x="date", y="health", color="source", color_title=" ", y_lim=[0, 100], height=210,
+                                            show_label=False, x_title=" ", y_title="%", x_label_angle=-30, tooltip="all")
         self.empty_stats = gr.Markdown("")
 
         self.report_title = gr.Markdown(f"### 📄 {t('reportsTitle')}")
@@ -79,7 +79,7 @@ class Dashboard:
     def _recovery(self, plant_id, lg):
         series = insights.recovery_series(self.pd, plant_id) if plant_id else []
         src = {"scan": self.texts(lg, "srcScan"), "progress": self.texts(lg, "srcProgress")}
-        return pandas.DataFrame({"date": [p["date"].astimezone().replace(tzinfo=None) for p in series],
+        return pandas.DataFrame({"date": insights.day_labels([p["date"] for p in series]),
                                  "health": [p["health"] for p in series],
                                  "source": [src[p["source"]] for p in series]})
 
@@ -137,7 +137,8 @@ class Dashboard:
         freq = insights.disease_frequency(pd, 10)
         out[self.diseases] = gr.update(value=pandas.DataFrame({"disease": [self.class_label(d["disease_name"], lg) for d in freq],
                                                                "count": [d["n"] for d in freq]}),
-                                       label=tx(lg, "commonDiseases"), y_title=tx(lg, "colCount"))
+                                       label=tx(lg, "commonDiseases"), y_title=tx(lg, "colCount"),
+                                       y_lim=[0, max([d["n"] for d in freq], default=1)])  # الأعمدة من الصفر
         months = insights.monthly_scans(pd, 12)
         mrows = [{"month": m["month"], "kind": tx(lg, "state_healthy"), "count": m["healthy"] or 0} for m in months] + \
                 [{"month": m["month"], "kind": tx(lg, "state_sick"), "count": m["sick"] or 0} for m in months]
@@ -148,6 +149,7 @@ class Dashboard:
             value=pandas.DataFrame({"state": [tx(lg, "state_" + k) for k in ("healthy", "sick", "unknown")],
                                     "count": [counts[k] for k in ("healthy", "sick", "unknown")]}),
             label=tx(lg, "chartStates"), y_title=tx(lg, "colCount"),
+            y_lim=[0, max(max(counts[k] for k in ("healthy", "sick", "unknown")), 1)],   # بلاها بيفضى الرسم إذا التلاتة متساويين
             color_map={tx(lg, "state_healthy"): "#2E7D32", tx(lg, "state_sick"): "#E65100",
                        tx(lg, "state_unknown"): "#9E9E9E"})
         names = {o["plant"].plant_id: _name(o["plant"], lg) for o in ov}
@@ -216,12 +218,13 @@ class Dashboard:
                 try:
                     if kind == "garden":
                         path = reports.garden_report(pd, tx, lg, lambda c: self.class_label(c, lg),
-                                                     lambda s: self.plant_label(s, lg))
+                                                     lambda s: self.plant_label(s, lg), name_of=lambda p: _name(p, lg))
                     else:
                         if not pid:
                             return gr.update(visible=False), f"⚠️ {tx(lg, 'gardenEmpty')}"
                         path = reports.plant_report(pd, tx, lg, pid, lambda c: self.class_label(c, lg),
-                                                    lambda s: self.plant_label(s, lg), self.info, self.disease_type)
+                                                    lambda s: self.plant_label(s, lg), self.info, self.disease_type,
+                                                    name_of=lambda p: _name(p, lg))
                     return gr.update(value=path, visible=True, label=tx(lg, "reportReady")), f"✅ {tx(lg, 'reportReady')}"
                 except Exception as e:
                     print(f"⚠️ PDF: {e}")

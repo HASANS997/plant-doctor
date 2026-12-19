@@ -160,6 +160,10 @@ def main():
                     help="مجلدات صور iNaturalist (فيها selected.csv من inat_filter.py): مجلد (كرز سليم) أو مجلد=الصنف")
     ap.add_argument("--inat-weight", type=float, default=3.0,
                     help="وزن صور iNaturalist كلها سوا، بالنسبة لصنف واحد عادي من PlantDoc")
+    ap.add_argument("--inat-label", choices=["species", "healthy"], default="species",
+                    help="species: الموديل بيتعلّم من صور iNaturalist نوع النبتة بس (ما في تشخيص صحي بالمصدر)؛ "
+                         "healthy: الطريقة القديمة، كل الصور بتنحسب سليمة (للمقارنة)")
+    ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--boost", nargs="+", default=[],
                     help="أصناف الموديل بيخلط فيها: الصنف=المضاعف لوزن صوره الحقيقية من PlantDoc (مثلاً Tomato___Leaf_Mold=3)")
     ap.add_argument("--eval", nargs="+", default=None)
@@ -280,41 +284,60 @@ def main():
         print(f"iNaturalist: {len(y_in)} صورة {classes[int(y_in[0])]} للتدريب")
     weights /= weights.sum()
 
+    # الهدف: صف احتمالات 0/1 لكل صورة. صورة عادية = صنف واحد. صورة iNaturalist = كل أصناف نفس النبتة،
+    # لأنو المصدر بيعرف نوع النبتة بس، وما بيقول إذا الورقة سليمة أو مريضة.
+    one_hot = np.eye(len(classes), dtype=np.float32)
+    species = np.array([[a == b for b in plant_of] for a in plant_of], np.float32)
+    n_inat = len(y_tr) - len(y_pd) - len(y_pv)
+    t_tr = one_hot[y_tr]
+    if args.inat_label == "species" and n_inat:
+        t_tr[-n_inat:] = species[y_tr[-n_inat:]]
+    print(f"iNaturalist: الهدف = {args.inat_label} ({n_inat} صورة)  seed={args.seed}")
+
+    def species_loss(t, p):
+        """-log(مجموع احتمالات الأصناف المسموحة). مع صنف واحد هي نفسها cross-entropy العادية."""
+        return -keras.ops.log(keras.ops.clip(keras.ops.sum(t * p, axis=-1), 1e-7, 1.0))
+
     class Batches(keras.utils.PyDataset):
         def __init__(self, steps, bs=32, **kw):
             super().__init__(**kw)
-            self.steps, self.bs = steps, bs
+            self.steps, self.bs, self.epoch = steps, bs, 0
+
+        def on_epoch_end(self):
+            self.epoch += 1
 
         def __len__(self):
             return self.steps
 
         def __getitem__(self, i):
-            rng = np.random.default_rng()
+            rng = np.random.default_rng([args.seed, self.epoch, i])
             n_comp = int(round(self.bs * args.composite))
             pick = rng.choice(len(y_tr), self.bs - n_comp, p=weights)
             xs = [F.augment(x_tr[j], rng) for j in pick]
-            ys = list(y_tr[pick])
+            ys = list(t_tr[pick])
             for _ in range(n_comp):
                 pool = cherry_classes if rng.random() < args.cherry_share else other_classes
                 c = pool[rng.integers(len(pool))]
                 xs.append(composite(cuts[c], bgs, rng))
-                ys.append(c)
+                ys.append(one_hot[c])
             order = rng.permutation(len(ys))
-            return np.stack(xs)[order], np.asarray(ys, np.int32)[order]
+            return np.stack(xs)[order], np.stack(ys)[order]
 
+    keras.utils.set_random_seed(args.seed)
     model = keras.models.load_model(args.model)
     net = F.build(model, keras, "top", args.unfreeze)
     net.compile(optimizer=keras.optimizers.Adam(args.lr),
-                loss=keras.losses.SparseCategoricalCrossentropy(),
-                metrics=["accuracy"])
+                loss=species_loss, metrics=["categorical_accuracy"])
     steps = int(np.ceil(len(y_pd) * 2 / 32))
     print(f"تدريب: PlantDoc {len(y_pd)} + PlantVillage {len(y_pv)} + صور مركّبة {args.composite:.0%} من كل batch"
           f"  |  validation: PlantDoc {len(y_va)}  lr={args.lr}")
     net.fit(Batches(steps, workers=8, use_multiprocessing=False), epochs=args.epochs,
-            validation_data=(x_va, y_va), verbose=2,
-            callbacks=[keras.callbacks.ModelCheckpoint(args.out, monitor="val_accuracy", save_best_only=True, mode="max"),
-                       keras.callbacks.ReduceLROnPlateau(monitor="val_accuracy", factor=0.3, patience=2, mode="max"),
-                       keras.callbacks.EarlyStopping(monitor="val_accuracy", patience=5, mode="max")])
+            validation_data=(x_va, one_hot[y_va]), verbose=2,
+            callbacks=[keras.callbacks.ModelCheckpoint(args.out, monitor="val_categorical_accuracy", save_best_only=True, mode="max"),
+                       keras.callbacks.ReduceLROnPlateau(monitor="val_categorical_accuracy", factor=0.3, patience=2, mode="max"),
+                       keras.callbacks.EarlyStopping(monitor="val_categorical_accuracy", patience=5, mode="max")])
+    # منحفظه بدون إعدادات التدريب (حتى ينفتح بأي مكان بدون species_loss)
+    keras.models.load_model(args.out, compile=False).save(args.out)
     print(f"✅ انحفظ أحسن موديل: {args.out}")
     evaluate([args.model, args.out], classes, sets)
 

@@ -73,6 +73,13 @@ def recovery_series(pd, plant_id):
     return sorted(pts, key=lambda p: p["date"])
 
 
+def day_labels(dates):
+    """نص لكل نقطة بالرسم: التاريخ، ومعه الساعة إذا في أكتر من نقطة بنفس اليوم. (محور الوقت بمكتبة الرسم بيكتب
+    أسماء الأيام بالإنجليزي مهما كانت لغة الواجهة، فمنكتب التاريخ نحنا.)"""
+    days = [d.astimezone().strftime("%Y-%m-%d") for d in dates]
+    return [x if days.count(x) == 1 else d.astimezone().strftime("%Y-%m-%d %H:%M") for x, d in zip(days, dates)]
+
+
 def next_reminder(pd, plant_id):
     rems = [r for r in pd.reminders.for_plant(plant_id) if r.is_enabled]
     return min(rems, key=lambda r: r.scheduled_at) if rems else None

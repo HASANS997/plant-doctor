@@ -11,6 +11,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 import uuid
 from datetime import timedelta
@@ -21,6 +22,7 @@ import requests  # noqa: E402
 
 from plant_data import Plant, PlantDoctorDb, Reminder, Scan, now  # noqa: E402
 from plant_data.cloud_sync import SyncService  # noqa: E402
+from plant_data.entities import ts  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INFO = os.path.join(ROOT, ".sync_test", "local_supabase.json")
@@ -221,11 +223,12 @@ class CloudSyncTest(unittest.TestCase):
         plant = pa.plants.insert(Plant(name="Tomato", species="Tomato"))
         scan = self.add_scan(pa, plant)
         self.sync(self.a, self.b)
-        pa.scans.mark_deleted(scan.scan_id)
-        pa.scans.purge(scan.scan_id)
-        stale = pb.scans.get(scan.scan_id)        # B ما سحب لسا، وبيعدّل الفحص
+        stale = pb.scans.get(scan.scan_id)        # B بيعدّل الفحص، وبعدها A بيمسحه: المسح هو الأحدث
         stale.diagnosis_notes = "edited on B"
         pb.scans.update(stale)
+        time.sleep(0.01)
+        pa.scans.mark_deleted(scan.scan_id)
+        pa.scans.purge(scan.scan_id)
         self.sync(self.a, self.b, self.a)
         self.assertIsNone(pb.scans.get(scan.scan_id))
         self.assertIsNone(pa.scans.get(scan.scan_id))
@@ -248,6 +251,130 @@ class CloudSyncTest(unittest.TestCase):
             self.assertEqual(pd.reminders.all(), [])
             self.assertEqual(pd.integrity_problems(), [])
         self.assertIsNone(pa.scans.get(late.scan_id))
+
+    # ------------------------------------------------------------ مسح قديم وتعديل أحدث (pd_accept_write)
+    def conflict_rows(self, pd, rid):
+        return pd.select("SELECT kept, local_row, remote_row FROM sync_conflicts WHERE record_id = ?", (rid,))
+
+    def stale_delete(self, order):
+        """A بيمسح فحص، وبعدها B بيعدّله. شو ما كان ترتيب الوصول للسيرفر، التعديل الأحدث لازم يبقى."""
+        (pa, sa), (pb, sb) = self.a, self.b
+        plant = pa.plants.insert(Plant(name="Tomato", species="Tomato"))
+        scan = self.add_scan(pa, plant)
+        self.sync(self.a, self.b)
+        pa.scans.mark_deleted(scan.scan_id)
+        pa.scans.purge(scan.scan_id)
+        self.assertFalse(os.path.exists(pa.images.file(scan.image_path)))
+        time.sleep(0.01)
+        edited = pb.scans.get(scan.scan_id)
+        edited.diagnosis_notes = "edited on B"
+        pb.scans.update(edited)
+        self.sync(*order, *order)
+        for pd, svc in (self.a, self.b):
+            got = pd.scans.get(scan.scan_id)
+            self.assertIsNotNone(got)
+            self.assertEqual(got.diagnosis_notes, "edited on B")
+            self.assertEqual(got.predictions, scan.predictions)
+            self.assertTrue(os.path.exists(pd.images.file(scan.image_path)))
+            self.assertEqual(pd.integrity_problems(), [])
+            self.assertEqual(svc.status()["pending"], 0)
+        self.assertTrue(self.conflict_rows(pa, scan.scan_id) or self.conflict_rows(pb, scan.scan_id))
+
+    def test_stale_delete_arriving_last_keeps_the_newer_edit(self):
+        self.stale_delete([self.b, self.a])
+
+    def test_stale_delete_arriving_first_keeps_the_newer_edit(self):
+        self.stale_delete([self.a, self.b])
+
+    def test_newer_delete_wins_in_both_orders(self):
+        (pa, _), (pb, _) = self.a, self.b
+        for order in ([self.a, self.b], [self.b, self.a]):
+            plant = pa.plants.insert(Plant(name="Old edit", species="Tomato"))
+            self.sync(self.a, self.b)
+            p = pb.plants.get(plant.plant_id)
+            p.notes = "older edit"
+            pb.plants.update(p)
+            time.sleep(0.01)
+            pa.plants.delete(plant.plant_id)
+            self.sync(*order, *order)
+            self.assertIsNone(pa.plants.get(plant.plant_id))
+            self.assertIsNone(pb.plants.get(plant.plant_id))
+
+    def test_server_refuses_a_stale_tombstone(self):
+        """النسخ القديمة من التطبيق بتبعت المسح بدون ما تسأل: السيرفر لحاله لازم يرفضه."""
+        (pa, sa), _ = self.a, self.b
+        plant = pa.plants.insert(Plant(name="Edited", species="Tomato"))
+        self.sync(self.a)
+        edited = pa.plants.get(plant.plant_id).updated_at
+        me = {"plant_id": f"eq.{plant.plant_id}"}
+
+        def tombstone(at, **more):
+            return sa.client.patch("plants", me, {"tombstoned_at": ts(at), **more})[0]
+        old = edited - timedelta(minutes=5)
+        row = tombstone(old, updated_at=ts(old))
+        self.assertEqual((row["tombstoned_at"], row["version"]), (None, 1))
+        self.assertIsNone(tombstone(old)["tombstoned_at"])                       # بدون updated_at كمان
+        new = edited + timedelta(minutes=5)
+        row = tombstone(new, updated_at=ts(new))
+        self.assertIsNotNone(row["tombstoned_at"])                                # مسح أحدث: مقبول
+        stored = sa.client.select("plants", me)[0]
+        late = edited + timedelta(minutes=9)
+        self.assertEqual(tombstone(late, updated_at=ts(late))["version"], stored["version"])  # مرة وحدة بس
+        stale = {**stored, "tombstoned_at": None, "updated_at": ts(edited)}
+        for k in ("user_id", "version", "server_updated_at"):
+            stale.pop(k)
+        self.assertIsNotNone(sa.client.upsert("plants", [stale], "plant_id")[0]["tombstoned_at"])  # نسخة قديمة ما بترجّعه
+        stale["updated_at"] = ts(new)
+        self.assertIsNotNone(sa.client.upsert("plants", [stale], "plant_id")[0]["tombstoned_at"])  # نفس اللحظة: المسح
+        stale["updated_at"] = ts(new + timedelta(milliseconds=1))
+        self.assertIsNone(sa.client.upsert("plants", [stale], "plant_id")[0]["tombstoned_at"])     # تعديل أحدث بيرجّعه
+
+    def plant_comes_back(self, order):
+        (pa, sa), (pb, sb) = self.a, self.b
+        plant = pa.plants.insert(Plant(name="Tomato", species="Tomato"))
+        scan, gone = self.add_scan(pa, plant, thermal=True), self.add_scan(pa, plant)
+        t = pa.treatments.start_from_scan(scan, "Treat", ["Spray", "Prune"], "Scan again")
+        self.sync(self.a, self.b)
+        pa.scans.delete(gone.scan_id)             # هاد انمسح لحاله قبل: ما لازم يرجع
+        time.sleep(0.01)
+        pa.plants.delete(plant.plant_id)
+        time.sleep(0.01)
+        p = pb.plants.get(plant.plant_id)
+        p.notes = "still alive"
+        pb.plants.update(p)
+        self.sync(*order, *order, *order)
+        for pd, svc in (self.a, self.b):
+            self.assertEqual(pd.plants.get(plant.plant_id).notes, "still alive")
+            self.assertEqual([s.scan_id for s in pd.scans.all()], [scan.scan_id])
+            self.assertEqual([x.title for x in pd.treatments.tasks(t.treatment_id)], ["Spray", "Prune", "Scan again"])
+            self.assertEqual([r.title for r in pd.reminders.for_plant(plant.plant_id)], ["Scan again"])
+            for rel in (scan.image_path, scan.thermal_image_path):
+                self.assertTrue(os.path.exists(pd.images.file(rel)))
+            self.assertEqual(pd.integrity_problems(), [])
+            self.assertEqual(svc.status()["pending"], 0)
+
+    def test_plant_edited_after_its_deletion_keeps_its_records_delete_first(self):
+        self.plant_comes_back([self.a, self.b])
+
+    def test_plant_edited_after_its_deletion_keeps_its_records_edit_first(self):
+        self.plant_comes_back([self.b, self.a])
+
+    def test_editing_only_a_scan_of_a_deleted_plant_settles_on_both_devices(self):
+        (pa, sa), (pb, sb) = self.a, self.b
+        for order in ([self.a, self.b], [self.b, self.a]):
+            plant = pa.plants.insert(Plant(name="Tomato", species="Tomato"))
+            scan = self.add_scan(pa, plant)
+            self.sync(self.a, self.b)
+            pa.plants.delete(plant.plant_id)
+            time.sleep(0.01)
+            s = pb.scans.get(scan.scan_id)
+            s.diagnosis_notes = "edited on B"
+            pb.scans.update(s)
+            self.sync(*order, *order, *order)
+            for pd, svc in (self.a, self.b):
+                self.assertIsNone(pd.plants.get(plant.plant_id))
+                self.assertIsNone(pd.scans.get(scan.scan_id))
+                self.assertEqual(svc.status()["pending"], 0)
 
     # ------------------------------------------------------------ 10: بعد إعادة التشغيل
     def test_restart_keeps_data_and_does_not_reupload(self):

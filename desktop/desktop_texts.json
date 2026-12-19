@@ -245,7 +245,7 @@
    "reportPlants": "Bitkiler",
    "reportDiagnosis": "Son teşhis",
    "reportNoScan": "Bu bitkinin henüz net bir taraması yok.",
-   "reportDisclaimer": "Plant Doctor yaprak fotoğraflarından bir tahmin verir; laboratuvar teşhisi değildir. Kimyasal tedavi kullanmadan önce bir uzmana danışın.",
+   "reportDisclaimer": "Bitki Doktoru yaprak fotoğraflarından bir tahmin verir; laboratuvar teşhisi değildir. Kimyasal tedavi kullanmadan önce bir uzmana danışın.",
    "activeTreatments": "Aktif tedaviler",
    "addPlant": "Bitki ekle",
    "plantAdded": "{p} bahçenize eklendi.",

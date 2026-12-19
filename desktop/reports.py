@@ -29,8 +29,9 @@ def local(d, fmt="%Y-%m-%d"):
 
 
 class Report(FPDF):
-    def __init__(self, lang, title):
+    def __init__(self, lang, title, app_name="Plant Doctor"):
         super().__init__(format="A4")
+        self.app_name = app_name  # اسم التطبيق بلغة التقرير
         self.lang, self.rtl, self.title_text = lang, lang == "ar", title
         self.add_font("pd", "", os.path.join(FONT_DIR, "DejaVuSans.ttf"))
         self.add_font("pd", "B", os.path.join(FONT_DIR, "DejaVuSans-Bold.ttf"))
@@ -47,7 +48,7 @@ class Report(FPDF):
         self.set_y(-12)
         self.set_font("pd", "", 8)
         self.set_text_color(*GREY)
-        self.cell(0, 6, f"Plant Doctor · {self.title_text} · {self.page_no()}", align="C")
+        self.cell(0, 6, f"{self.app_name} · {self.title_text} · {self.page_no()}", align="C")
 
     def h1(self, text, sub=""):
         self.set_fill_color(*GREEN)
@@ -178,10 +179,11 @@ def _out_path(name):
     return os.path.join(folder, f"{safe}_{datetime.now():%Y%m%d_%H%M%S}.pdf")
 
 
-def garden_report(pd, tx, lang, label, plant_label):
-    """تقرير الحديقة كلها. label(class_id) و plant_label(species) بلغة التقرير. بيرجّع مسار الملف."""
+def garden_report(pd, tx, lang, label, plant_label, name_of=None):
+    """تقرير الحديقة كلها. name_of(plant): الاسم مع الرقم ("تفاح #2")، وبلاه الاسم لحاله. label(class_id) و plant_label(species) بلغة التقرير. بيرجّع مسار الملف."""
+    name_of = name_of or (lambda p: p.name)
     title = tx(lang, "reportGardenTitle")
-    r = Report(lang, title)
+    r = Report(lang, title, tx(lang, "appTitle"))
     r.h1(title, tx(lang, "reportGenerated", t=datetime.now().strftime("%Y-%m-%d %H:%M")))
     stats = pd.stats.dashboard()
     ov = insights.plant_overview(pd)
@@ -204,7 +206,7 @@ def garden_report(pd, tx, lang, label, plant_label):
         rows, colors = [], []
         for o in ov:
             p, prog = o["plant"], o["progress"]
-            rows.append([p.name, plant_label(p.species), tx(lang, "state_" + o["state"]),
+            rows.append([name_of(p), plant_label(p.species), tx(lang, "state_" + o["state"]),
                          "—" if o["health"] is None else f"{o['health']}%",
                          local(o["scan"].scan_date) if o["scan"] else "—",
                          f"{prog['done']}/{prog['total']}" if prog else "—",
@@ -212,7 +214,7 @@ def garden_report(pd, tx, lang, label, plant_label):
             colors.append(STATE_COLOR[o["state"]])
         r.table([tx(lang, "plantName"), tx(lang, "colSpecies"), tx(lang, "colStatus"), tx(lang, "colHealth"),
                  tx(lang, "colLastScan"), tx(lang, "colTreatment"), tx(lang, "colNextCare")],
-                rows, [24, 18, 14, 10, 14, 12, 14], colors)
+                rows, [20, 15, 16, 10, 15, 11, 19], colors)
     else:
         r.para(tx(lang, "gardenEmpty"))
 
@@ -227,7 +229,7 @@ def garden_report(pd, tx, lang, label, plant_label):
     active = [t for t in pd.treatments.all() if t.is_active]
     if active:
         r.h2(tx(lang, "activeTreatments"))
-        names = {o["plant"].plant_id: o["plant"].name for o in ov}
+        names = {o["plant"].plant_id: name_of(o["plant"]) for o in ov}
         rows = []
         for t in active:
             g = insights.treatment_progress(pd, t)
@@ -237,7 +239,7 @@ def garden_report(pd, tx, lang, label, plant_label):
         r.table([tx(lang, "plantName"), tx(lang, "colTreatment"), tx(lang, "colStarted"), tx(lang, "colDone"),
                  tx(lang, "colHealthBefore"), tx(lang, "colHealthNow")], rows, [17, 24, 12, 8, 13, 12])
 
-    due = insights.agenda(pd, 7)
+    due = insights.agenda(pd, 7, name_of=name_of)
     if due:
         r.h2(tx(lang, "careAgenda"))
         r.table([tx(lang, "colDate"), tx(lang, "plantName"), tx(lang, "colReminder")],
@@ -250,13 +252,13 @@ def garden_report(pd, tx, lang, label, plant_label):
     return path
 
 
-def plant_report(pd, tx, lang, plant_id, label, plant_label, info=None, disease_type=None):
+def plant_report(pd, tx, lang, plant_id, label, plant_label, info=None, disease_type=None, name_of=None):
     """تقرير نبتة وحدة. بيرجّع مسار الملف (أو بيرمي LookupError إذا النبتة مش موجودة)."""
     p = pd.plants.get(plant_id)
     if p is None:
         raise LookupError(plant_id)
-    title = tx(lang, "reportPlantTitle", p=p.name)
-    r = Report(lang, title)
+    title = tx(lang, "reportPlantTitle", p=(name_of or (lambda x: x.name))(p))
+    r = Report(lang, title, tx(lang, "appTitle"))
     r.h1(title, tx(lang, "reportGenerated", t=datetime.now().strftime("%Y-%m-%d %H:%M")))
     img = pd.plants.display_image(p)
     r.photo(pd.images.file(img) if img else None, w=48)

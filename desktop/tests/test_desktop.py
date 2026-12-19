@@ -9,7 +9,7 @@ import shutil
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import cv2
 import numpy as np
@@ -186,6 +186,12 @@ class OverviewTest(Base):
         self.assertEqual(insights.state_counts(ov), {"healthy": 1, "sick": 1, "unknown": 1})
         self.assertEqual(insights.overall_health(ov), 55)
         self.assertEqual(insights.monthly_scans(self.pd)[-1]["sick"], 1)
+
+    def test_day_labels_add_the_time_only_for_same_day_points(self):
+        d = datetime(2026, 12, 3, 12, 0, tzinfo=timezone.utc)
+        one, two, three = insights.day_labels([d, d + timedelta(days=3), d + timedelta(days=3, minutes=5)])
+        self.assertEqual(one, "2026-12-03")
+        self.assertTrue(two.startswith("2026-12-06 ") and three.startswith("2026-12-06 ") and two != three)
 
     def test_recovery_series_mixes_scans_and_progress_photos(self):
         p = add_plant(self.pd, "Tomato")

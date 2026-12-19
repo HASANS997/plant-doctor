@@ -141,6 +141,43 @@ void main() {
         expect(pd.integrityProblems(), isEmpty);
         expect(sync.pending, 0);
 
+      case 'phone_8': // 11، 12: نبتتين جداد، كل وحدة مع فحصها
+        for (final n in ['8', '9']) {
+          final p = addPlant(pd, 'Tomato', name: 'Plant $n');
+          final scan = addScan(pd, p, 'Tomato___Late_blight', p: 0.8);
+          pd.treatments.startFromScan(scan, name: 'Treat $n', steps: ['Spray'], rescanTitle: 'Scan again');
+          s['p$n'] = p.id;
+          s['s$n'] = scan.id;
+        }
+        expect((await syncOk(sync)).pending, 0);
+        save(s);
+
+      case 'phone_9': // الموبايل بيمسح p8 وبيعدّل p9 (اللي الكمبيوتر مسحها)، بدون مزامنة
+        pd.plants.delete(s['p8'] as String);
+        final p9 = pd.plants.get(s['p9'] as String)!;
+        p9.notes = 'edited on phone after the deletion';
+        pd.plants.update(p9);
+
+      case 'phone_10': // 11: مسحنا أقدم من تعديل الكمبيوتر فما بينقبل؛ 12: تعديلنا أحدث من مسح الكمبيوتر فبيضل
+        await syncOk(sync);
+        expect((await syncOk(sync)).pending, 0);
+        expect(pd.plants.get(s['p8'] as String)!.notes, 'edited on PC after the deletion');
+        expect(pd.plants.get(s['p9'] as String)!.notes, 'edited on phone after the deletion');
+        for (final k in ['s8', 's9']) {
+          final scan = pd.scans.get(s[k] as String)!;
+          expect(pd.images.file(scan.imagePath).existsSync(), isTrue);
+        }
+        expect(pd.integrityProblems(), isEmpty);
+
+      case 'phone_11': // وكل شي متل الكمبيوتر
+        await syncOk(sync);
+        final pc2 = (s['pc_summary'] as Map).cast<String, dynamic>();
+        for (final t in pd.spec.syncTables) {
+          final mine = [for (final r in pd.db.select('SELECT ${pd.entity(t).key.single} k FROM $t ORDER BY 1')) r['k']];
+          expect(mine, pc2[t], reason: t);
+        }
+        expect(sync.pending, 0);
+
       default:
         fail('unknown step $step');
     }

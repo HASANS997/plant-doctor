@@ -107,7 +107,7 @@ class Notifier:
             self.settings["enabled"] = not self.enabled
             self._save()
         if self.enabled:
-            self.show("🌱 Plant Doctor", self.texts(lang, "notifEnabled"))
+            self.show("🌱 " + self.texts(lang, "appTitle"), self.texts(lang, "notifEnabled"))
             if check_now:  # مهام اليوم فوراً (مش لازم نستنّى الفحص الجاي)
                 threading.Thread(target=self.check, daemon=True).start()
             return self.texts(lang, "notifEnabled")

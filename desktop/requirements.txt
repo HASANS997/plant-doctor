@@ -1,11 +1,18 @@
-# للتشغيل جوا WSL2 (Ubuntu) مع كرت NVIDIA
-tensorflow[and-cuda]
-opencv-python-headless
-scikit-learn
-pandas
-matplotlib
-gradio
-jupyterlab
-ipykernel
-fpdf2>=2.9
-uharfbuzz
+# التشغيل والتدريب جوا WSL2 (Ubuntu 24.04، Python 3.12.3) مع كرت NVIDIA.
+# الأرقام هي النسخ اللي انعملت عليها كل النتائج والاختبارات بالتقرير (19.12.2026).
+# كل المكتبات الفرعية بنسخها: tests/requirements-lock.txt. بيئة الاختبار كاملة: TEST_ENVIRONMENT.md
+tensorflow[and-cuda]==2.21.0
+keras==3.15.1
+numpy==2.5.3
+scipy==1.18.1
+scikit-learn==1.9.1
+opencv-python-headless==5.0.0.93
+pandas==3.0.6
+matplotlib==3.11.2
+pillow==12.3.0
+gradio==6.30.0
+requests==2.34.2
+fpdf2==2.9.0
+uharfbuzz==0.57.0
+jupyterlab==4.6.4
+ipykernel==7.4.0

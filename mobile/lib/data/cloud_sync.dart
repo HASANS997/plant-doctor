@@ -194,6 +194,32 @@ class CloudSync {
     pd.images.deleteUnreferenced(gone);
   }
 
+  // ---------------------------------------------------------------- مسح وتعديل على نفس السجل: الأحدث بيربح
+  /// هل أبو السجل (CASCADE) رجع بعد ما انمسح بهالوقت بالذات؟ يعني هالسجل انمسح معه، ولازم يرجع معه.
+  bool parentKept(String table, Map<String, dynamic> row, String dead) => pd.entity(table).fields.values.any((f) =>
+      f.references != null && f.onDelete == 'cascade' && row[f.name] != null &&
+      meta('sync_kept:${f.references}:${row[f.name]}') == dead);
+
+  static bool after(Object? a, Object? b) => DateTime.parse(a as String).isAfter(DateTime.parse(b as String));
+
+  /// انمسح هون، بس بالسحابة تعديل أحدث من المسح (أو أبوه رجع): منرجّعه هون بدل ما نمسحه هونيك.
+  void undelete(String table, Map<String, dynamic> c, String dead, SyncReport report) {
+    final id = c[keyOf(table)] as String;
+    if (after(c['updated_at'], dead)) {
+      conflict(table, id, 'remote', local: {keyOf(table): id, 'deleted_at': dead}, remote: c);
+      report.conflicts++;
+    }
+    dequeue(table, id);
+    try {
+      applyUpsert(table, c);
+    } on SqliteException catch (e) {
+      parentMissing(table, c, e, report); // أبوه ممسوح: بينمسح معه (بوقت جديد)
+      return;
+    }
+    setMeta('sync_kept:$table:$id', dead);
+    record(table, id, c);
+  }
+
   // ---------------------------------------------------------------- الحساب
   /// أول مزامنة بحساب (أو حساب تاني): كل البيانات المحلية بتنرفع لهالحساب.
   void checkAccount() {
@@ -324,6 +350,24 @@ class CloudSync {
     final item = items.isEmpty ? null : items.first;
     final local = pd.rowById(table, id);
     if (c['tombstoned_at'] != null) {
+      final dead = norm(c['tombstoned_at']);
+      if (local != null) {
+        final newer = item != null && item['op'] == 'upsert' && after(local['updated_at'], dead);
+        if (newer || parentKept(table, local, dead)) {
+          // تعديلنا أحدث من المسح: بيضل، وبيرجّع السجل بالرفع
+          if (newer) {
+            conflict(table, id, 'local', local: local, remote: c);
+            report.conflicts++;
+          } else {
+            final least = DateTime.parse(dead).add(const Duration(milliseconds: 1)), t = DateTime.now();
+            db.execute('UPDATE $table SET updated_at = ? WHERE $key = ?', [ts(t.isAfter(least) ? t : least), id]);
+          }
+          setMeta('sync_kept:$table:$id', dead);
+          record(table, id, c);
+          report.pulled++;
+          return;
+        }
+      }
       if (local != null && item != null && item['op'] == 'upsert' && !sameContent(table, local, c)) {
         conflict(table, id, 'remote', local: local, remote: c); // تعديلنا خسر قدّام المسح
         report.conflicts++;
@@ -336,7 +380,12 @@ class CloudSync {
     }
     if (item != null) {
       if (item['op'] == 'delete') {
-        // انمسح هون وانعدّل هونيك: المسح بيربح وبينرفع بعد شوي
+        if (after(c['updated_at'], item['queued_at'])) {
+          undelete(table, c, item['queued_at'] as String, report); // التعديل هونيك أحدث من مسحنا
+          report.pulled++;
+          return;
+        }
+        // مسحنا أحدث: بيربح وبينرفع بعد شوي
         conflict(table, id, 'local', remote: c);
         report.conflicts++;
         record(table, id, c);
@@ -479,7 +528,7 @@ class CloudSync {
         continue;
       }
       if (c['tombstoned_at'] != null) {
-        // انمسح بجهاز تاني: المسح بيربح، وتعديلنا بينحفظ بالتعارضات
+        // انمسح بجهاز تاني بعد تعديلنا: المسح بيربح، وتعديلنا بينحفظ بالتعارضات
         conflict(table, id, 'remote', local: local, remote: c);
         report.conflicts++;
         applyDelete(table, id);
@@ -508,15 +557,17 @@ class CloudSync {
         dequeue(table, id, item['queued_at'] as String); // ما وصل للسحابة أبداً
         return;
       }
-      final tomb = rows('SELECT deleted_at FROM deleted_records WHERE table_name = ? AND record_id = ?', [table, id]);
-      final when = tomb.isEmpty ? item['queued_at'] as String : tomb.first['deleted_at'] as String;
+      final when = item['queued_at'] as String; // وقت المسح نفسه (نفس deleted_records)، مش وقت الرفع
       if (current.isNotEmpty && current.first['tombstoned_at'] == null &&
-          DateTime.parse(current.first['updated_at'] as String).isAfter(DateTime.parse(when))) {
-        // تعديل بجهاز تاني بعد ما انمسح هون: المسح بيربح، بس التعديل بينحفظ
-        conflict(table, id, 'local', remote: current.first);
-        report.conflicts++;
+          (after(current.first['updated_at'], when) || parentKept(table, current.first, when))) {
+        undelete(table, current.first, when, report); // مسح قديم ما بيمحي تعديل أحدث منه
+        return;
       }
       final got = await client.patch(table, {key: 'eq.$id'}, {'tombstoned_at': when, 'updated_at': when});
+      if (got.isNotEmpty && got.first['tombstoned_at'] == null) {
+        undelete(table, got.first, when, report); // وصل تعديل أحدث بين السؤال والمسح، والسيرفر رفض المسح
+        return;
+      }
       if (got.isNotEmpty) record(table, id, got.first);
       dequeue(table, id, item['queued_at'] as String);
       report.pushed++;

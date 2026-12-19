@@ -38,5 +38,12 @@ pc pc_3
 phone phone_6
 pc pc_4
 phone phone_7
+phone phone_8
+pc pc_5
+phone phone_9
+pc pc_6
+phone phone_10
+pc pc_7
+phone phone_11
 echo "ALL STEPS PASSED"
 cat "$WIN_DIR/log.txt"

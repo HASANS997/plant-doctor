@@ -115,6 +115,31 @@ def main(d, step):
             s["pc_summary"] = {t: [r[pd.key(t)] for r in pd.select(f"SELECT {pd.key(t)} FROM {t} ORDER BY 1")]
                                for t in pd.spec.sync_tables}
             save()
+
+        elif step == "pc_5":  # 12: الكمبيوتر بيمسح نبتة، والمسح بيوصل للسحابة أول
+            sync()
+            check(pd.plants.get(s["p8"]) is not None and pd.plants.get(s["p9"]) is not None, "new plants arrived")
+            pd.plants.delete(s["p9"])
+            sync()
+
+        elif step == "pc_6":  # 11: الموبايل مسح p8 وما زامن لسا؛ الكمبيوتر بيعدّلها بعده وتعديله بيوصل أول
+            p8 = pd.plants.get(s["p8"])
+            p8.notes = "edited on PC after the deletion"
+            pd.plants.update(p8)
+            sync()
+
+        elif step == "pc_7":
+            sync()
+            check(pd.plants.get(s["p8"]).notes == "edited on PC after the deletion", "stale delete from Android is refused")
+            check(pd.plants.get(s["p9"]) is not None and pd.plants.get(s["p9"]).notes == "edited on phone after the deletion",
+                  "edit made on Android after the PC deletion brings the plant back")
+            for k in ("s8", "s9"):
+                scan = pd.scans.get(s[k])
+                check(scan is not None and os.path.exists(pd.images.file(scan.image_path)), f"{k} and its image are still there")
+            check(svc.status()["pending"] == 0 and pd.integrity_problems() == [], "PC database clean")
+            s["pc_summary"] = {t: [r[pd.key(t)] for r in pd.select(f"SELECT {pd.key(t)} FROM {t} ORDER BY 1")]
+                               for t in pd.spec.sync_tables}
+            save()
         else:
             raise SystemExit(f"unknown step {step}")
         log("ok")

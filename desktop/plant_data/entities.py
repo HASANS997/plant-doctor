@@ -94,8 +94,10 @@ def fit_to_species(preds, species):
     by_p = sorted(preds, key=lambda x: -x[1])
     if not species:
         return by_p, True
-    fitted = sorted(by_p, key=lambda x: species_of(x[0]) != species)  # sorted ثابت: الترتيب بالاحتمال بيضل
-    return fitted, species_of(fitted[0][0]) == species
+    best = next((x for x in by_p if species_of(x[0]) == species), None)
+    if best is None:
+        return by_p, False
+    return [best] + [x for x in by_p if x is not best], True
 
 
 def apply_plant_species(scan, species):

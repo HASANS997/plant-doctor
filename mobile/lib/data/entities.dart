@@ -373,11 +373,10 @@ ScanStatus statusFor(List<ScanPrediction> preds, bool looksLikeLeaf) {
     {required String Function(T) classOf, required double Function(T) probOf}) {
   final byP = [...preds]..sort((a, b) => probOf(b).compareTo(probOf(a)));
   if (species == null || species.isEmpty) return (list: byP, match: true);
-  final fitted = [
-    ...byP.where((x) => speciesOf(classOf(x)) == species),
-    ...byP.where((x) => speciesOf(classOf(x)) != species),
-  ];
-  return (list: fitted, match: speciesOf(classOf(fitted.first)) == species);
+  final best = byP.indexWhere((x) => speciesOf(classOf(x)) == species);
+  if (best < 0) return (list: byP, match: false);
+  byP.insert(0, byP.removeAt(best));
+  return (list: byP, match: true);
 }
 
 /// بيرتّب نتايج الفحص حسب نوع نبتته وبيعدّل الحالة: ولا تخمين من نوع النبتة = "غير مؤكد" (فما في بدء علاج).

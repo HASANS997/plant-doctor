@@ -198,8 +198,8 @@ class Garden:
     def _build_progress(self, gr, t):
         """التقدّم: صور مع علامة صحة وملاحظات، المقارنة، والتعافي مع الوقت."""
         with gr.Accordion(t("progress"), open=True) as self.prog_acc:
-            self.recovery = gr.LinePlot(x="date", y="health", color="source", y_lim=[0, 100], height=220,
-                                        label=t("recoveryOverTime"), x_title=" ", y_title="%", visible=False)
+            self.recovery = gr.LinePlot(x="date", y="health", color="source", color_title=" ", y_lim=[0, 100], height=220,
+                                        label=t("recoveryOverTime"), x_title=" ", y_title="%", x_label_angle=-30, visible=False)
             self.prog = gr.Gallery(columns=5, height=190, allow_preview=False, show_label=False, object_fit="cover")
             self.prog_del = gr.Button(t("delete"), size="sm", visible=False)
             with gr.Row():
@@ -465,7 +465,7 @@ class Garden:
         series = insights.recovery_series(pd, pid)
         src = {"scan": tx(lg, "srcScan"), "progress": tx(lg, "srcProgress")}
         out[self.recovery] = gr.update(
-            value=pandas.DataFrame({"date": [p["date"].astimezone().replace(tzinfo=None) for p in series],
+            value=pandas.DataFrame({"date": insights.day_labels([p["date"] for p in series]),
                                     "health": [p["health"] for p in series],
                                     "source": [src[p["source"]] for p in series]}),
             visible=len(series) > 1, label=tx(lg, "recoveryOverTime"))

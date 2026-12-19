@@ -22,6 +22,7 @@ import 'plant_page.dart';
 import 'reminders.dart';
 import 'reminders_page.dart';
 import 'result_page.dart';
+import 'saved_language.dart';
 import 'seasonal.dart';
 import 'splash.dart';
 import 'strings.dart';
@@ -30,28 +31,31 @@ import 'sync_widgets.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const PlantDoctorApp());
+  runApp(PlantDoctorApp(lang: await SavedLanguage.load() ?? defaultLang));
 }
 
-/// لغة البداية دايماً إنجليزي (متل تطبيق الكمبيوتر)، وبتتغيّر من قائمة اللغة بالتطبيق.
+/// لغة أول تشغيل (متل تطبيق الكمبيوتر). بعد ما تختار لغة من القائمة، بتنحفظ وبيفتح التطبيق فيها
+/// (شاشة البداية كمان).
 const defaultLang = 'en';
 
 class PlantDoctorApp extends StatefulWidget {
-  const PlantDoctorApp({super.key});
+  const PlantDoctorApp({super.key, this.lang = defaultLang});
+
+  final String lang;
 
   @override
   State<PlantDoctorApp> createState() => _PlantDoctorAppState();
 }
 
 class _PlantDoctorAppState extends State<PlantDoctorApp> {
-  String _lang = defaultLang;
+  late String _lang = widget.lang;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Plant Doctor',
+      title: tr(_lang, 'appTitle'),
       debugShowCheckedModeBanner: false,
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
@@ -62,7 +66,10 @@ class _PlantDoctorAppState extends State<PlantDoctorApp> {
       ),
       home: HomePage(
         lang: _lang,
-        onLanguageChanged: (lang) => setState(() => _lang = lang),
+        onLanguageChanged: (lang) {
+          setState(() => _lang = lang);
+          SavedLanguage.save(lang);
+        },
       ),
     );
   }

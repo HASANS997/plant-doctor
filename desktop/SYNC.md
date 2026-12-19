@@ -44,7 +44,7 @@ Code: phone `lib/data/cloud.dart`, `lib/data/cloud_sync.dart`, `lib/sync_service
   - A row is applied only if its version is newer than the one this device already has.
   - If the record also has a pending local change, the newer `updated_at` wins and the other side is saved in `sync_conflicts`.
 - **Push.** Each record's images are uploaded first, then the rows go up in batches of 100. The server's reply says whether each write won.
-- **Deletes.** A delete becomes a *tombstone* (`tombstoned_at`) instead of a hard delete. Tombstones always win, so a deleted record cannot come back from an older copy on another device.
+- **Deletes.** A delete becomes a *tombstone* (`tombstoned_at`) instead of a hard delete. The tombstone carries the moment the user deleted the record, not the moment it was uploaded. A deletion that is older than the stored edit is refused, and the device that sent it gets the record back (with the records and images deleted along with it). An older copy on another device can't bring a deleted record back; an edit made after the deletion does.
 - **Undo.** A scan inside its 5-second Undo window (`deleted_at` set locally) is never uploaded or deleted in the cloud. The delete goes up only after the purge (when the window ends, or when the app reopens after closing during the window). A new scan that's deleted and then restored with Undo stays in the cloud unchanged.
 - **Images.**
   - Files are de-duplicated by SHA-256, so two records sharing an image upload it once.
@@ -53,11 +53,13 @@ Code: phone `lib/data/cloud.dart`, `lib/data/cloud_sync.dart`, `lib/sync_service
   - Failed uploads and downloads retry with backoff (5 s doubling, up to 10 min).
 
 **Conflict rule (server trigger `pd_accept_write`).**
-1. A tombstoned row stays tombstoned.
-2. A write with an older `updated_at` than the stored row is ignored. The server copy is returned, and the device applies it and records a conflict.
+1. A write that is older than the stored row is ignored, whether it is an edit (`updated_at`) or a deletion (`tombstoned_at`). The server copy is returned, and the device applies it and records a conflict.
+2. A tombstoned row stays tombstoned unless the write is an edit made after the deletion. At exactly the same moment the deletion wins.
 3. Otherwise the write is accepted and `version` increases.
 
-So the latest edit wins, and the losing edit is kept locally in `sync_conflicts`, never silently lost.
+The result depends only on when each change was made, not on which device synced first. A record that belongs to a deleted plant is deleted with it, even if that record was edited later; editing the plant itself brings both back. (Until `20261219000000_stale_deletes.sql` deletions skipped the time check, so a stale deletion could remove a newer edit.)
+
+So the latest change wins, and the losing edit is kept locally in `sync_conflicts`, never silently lost.
 
 ## Security
 
@@ -93,11 +95,11 @@ Schema changes later: add a new file in `supabase/migrations/` (never edit the s
 
 `~/plant-disease/tests/supabase_local.py` is a local stand-in for Supabase. It runs a real PostgreSQL 16 (pgserver) and real PostgREST 16.5, with a small gateway on `http://localhost:54321` for `/auth/v1` and `/storage/v1`. It runs the **same** migration file, and storage access is checked by the same RLS policies.
 
-- PC engine tests (13 tests, including two devices, offline queue, conflicts, Undo, tombstones, another user can't see data):
+- PC engine tests (20 tests, including two devices, offline queue, conflicts, Undo, stale deletions in both arrival orders, another user can't see data):
   ```bash
   .venv/bin/python -m unittest tests.test_cloud_sync
   ```
-- Phone ↔ PC scenarios, run from Git Bash on Windows. It runs the phone's Dart sync code (`test/cloud_interop_test.dart`) and the PC code (`tests/cloud_interop.py`) in turns on one account, and covers the 10 scenarios: Android → Windows plant and scan, Windows → Android plant, treatment update, images on both sides, offline edits, simultaneous edits, scan deletion, Undo, and restarts.
+- Phone ↔ PC scenarios, run from Git Bash on Windows. It runs the phone's Dart sync code (`test/cloud_interop_test.dart`) and the PC code (`tests/cloud_interop.py`) in turns on one account, and covers 12 scenarios: Android → Windows plant and scan, Windows → Android plant, treatment update, images on both sides, offline edits, simultaneous edits, scan deletion, Undo, restarts, and a deletion older than the other device's edit (both arrival orders).
   ```bash
   bash //wsl.localhost/Ubuntu-24.04/home/owner/plant-disease/tests/run_cloud_interop.sh
   ```
