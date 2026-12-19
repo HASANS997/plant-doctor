@@ -13,8 +13,9 @@ Ahmad Al Sahmarany · Hasan Ifreitekh. المشرف: Dr. Öğr. Üyesi A F M Sua
 
 ## أهم المزايا
 
-- **التعلّم بالنقل باستخدام MobileNetV2**: 38 صنفاً و14 نوعاً من النباتات، **دقة اختبار 96.99%**، Macro F1 = 0.964 (PlantVillage، 8,146 صورة اختبار).
-- **صور حقيقية من الحقل:** الضبط الدقيق على PlantDoc رفع الدقة على صور الحقل من 31.6% إلى **60.0%** (نوع النبات: من 60.0% إلى 80.4%).
+- **التعلّم بالنقل باستخدام MobileNetV2**: 38 صنفاً و14 نوعاً من النباتات، الموديل الأول: **دقة اختبار 96.99%**، Macro F1 = 0.964 (PlantVillage، 8,146 صورة اختبار).
+- **الموديل الحالي (المستخدم في التطبيقين):** 96.11% على مجموعة اختبار PlantVillage نفسها (Macro F1 = 0.950) و**59.6%** على صور الحقل في PlantDoc (نوع النبات: 79.1%).
+- **صور حقيقية من الحقل:** الضبط الدقيق على PlantDoc رفع الدقة على صور الحقل من 31.6% إلى **60.0%** (نوع النبات: من 60.0% إلى 80.4%). الضبط الثاني بصور iNaturalist، المستخدمة كتسمية لنوع النبات فقط، رفع دقة النوع على 407 صور iNaturalist لم تُستخدم في التدريب من 38.6% إلى 67.6%، مع بقاء دقة الأصناف على PlantDoc شبه ثابتة (فرق صورة واحدة من 225).
 - **التشخيص على الجهاز نفسه**: TensorFlow Lite على Android وKeras على Windows، بدون إنترنت.
 - **كاشف أوراق**، شرح القرار بـ **Grad-CAM**، تكبير تلقائي اختياري، اختيار المنطقة يدوياً، والتصويت بين عدة صور.
 - **إدارة الحديقة:** النباتات، خطط العلاج، تذكيرات ذكية، متابعة التحسّن، إحصائيات، رسوم بيانية وتقارير PDF.
@@ -44,14 +45,17 @@ Ahmad Al Sahmarany · Hasan Ifreitekh. المشرف: Dr. Öğr. Üyesi A F M Sua
 
 - [PlantVillage](https://github.com/spMohanty/PlantVillage-Dataset): 54,305 صورة مختبرية، 38 صنفاً.
 - [PlantDoc](https://github.com/pratikkayal/PlantDoc-Dataset): صور حقيقية من الحقل، استُخدمت للضبط الدقيق والتقييم على الواقع.
+- [iNaturalist](https://www.inaturalist.org): صور من الحقل استُخدمت لتسمية نوع النبات فقط؛ راجع [`desktop/TRAINING_DATA.md`](desktop/TRAINING_DATA.md).
 
 ضعهما في `desktop/PlantVillage-Dataset/` و`desktop/PlantDoc-Dataset/` لإعادة التدريب أو التقييم.
 
 ## الاختبارات
 
+الإصدارات وطريقة الإعداد: [`desktop/TEST_ENVIRONMENT.md`](desktop/TEST_ENVIRONMENT.md).
+
 </div>
 
 ```bash
-cd desktop && python -m unittest tests.test_plant_data tests.test_desktop   # 41 tests
-cd mobile && flutter test                                                    # 74 tests
+cd desktop && python -m unittest tests.test_plant_data tests.test_desktop   # 56 tests
+cd mobile && flutter test                                                    # 104 tests (3 need a sync server and are skipped)
 ```

@@ -11,8 +11,9 @@ Ahmad Al Sahmarany · Hasan Ifreitekh — Supervisor: Dr. Öğr. Üyesi A F M Su
 
 ## Highlights
 
-- **MobileNetV2 transfer learning**, 38 classes / 14 plant species, **96.99 % test accuracy**, macro F1 0.964 (PlantVillage, 8,146 test images).
-- **Real-world photos:** fine-tuning on PlantDoc raised accuracy on field photos from 31.6 % to **60.0 %** (plant species: 60.0 % → 80.4 %).
+- **MobileNetV2 transfer learning**, 38 classes / 14 plant species, first model: **96.99 % test accuracy**, macro F1 0.964 (PlantVillage, 8,146 test images).
+- **Current model (used in both apps):** 96.11 % on the same PlantVillage test set (macro F1 0.950) and **59.6 %** on PlantDoc field photos (plant species: 79.1 %).
+- **Real-world photos:** fine-tuning on PlantDoc raised accuracy on field photos from 31.6 % to **60.0 %** (plant species: 60.0 % → 80.4 %). A second fine-tuning with iNaturalist photos, used as species-only labels, raised species accuracy on 407 held-out iNaturalist photos from 38.6 % to 67.6 %, with PlantDoc class accuracy almost unchanged (one image of 225).
 - **On-device inference** — TensorFlow Lite on Android, Keras on Windows; no internet needed for diagnosis.
 - **Leaf detector**, **Grad-CAM** explanations, optional auto-zoom, manual region selection, multi-photo voting.
 - **Garden management:** plants, treatment plans, smart reminders, progress tracking, statistics, charts and PDF reports.
@@ -42,12 +43,15 @@ Ahmad Al Sahmarany · Hasan Ifreitekh — Supervisor: Dr. Öğr. Üyesi A F M Su
 
 - [PlantVillage](https://github.com/spMohanty/PlantVillage-Dataset) — 54,305 lab images, 38 classes.
 - [PlantDoc](https://github.com/pratikkayal/PlantDoc-Dataset) — real field photos, used for fine-tuning and real-world evaluation.
+- [iNaturalist](https://www.inaturalist.org) — field photos used with species labels only; see [`desktop/TRAINING_DATA.md`](desktop/TRAINING_DATA.md).
 
 Place them as `desktop/PlantVillage-Dataset/` and `desktop/PlantDoc-Dataset/` to retrain or re-evaluate.
 
 ## Tests
 
+Versions and setup: [`desktop/TEST_ENVIRONMENT.md`](desktop/TEST_ENVIRONMENT.md).
+
 ```bash
-cd desktop && python -m unittest tests.test_plant_data tests.test_desktop   # 41 tests
-cd mobile && flutter test                                                    # 74 tests
+cd desktop && python -m unittest tests.test_plant_data tests.test_desktop   # 56 tests
+cd mobile && flutter test                                                    # 104 tests (3 need a sync server and are skipped)
 ```

@@ -11,8 +11,9 @@ Ahmad Al Sahmarany · Hasan Ifreitekh. Danışman: Dr. Öğr. Üyesi A F M Suaib
 
 ## Öne çıkanlar
 
-- **MobileNetV2 ile transfer öğrenme**: 38 sınıf / 14 bitki türü, **%96,99 test doğruluğu**, makro F1 0,964 (PlantVillage, 8.146 test görüntüsü).
-- **Gerçek tarla fotoğrafları:** PlantDoc ile ince ayar, tarla fotoğraflarındaki doğruluğu %31,6'dan **%60,0**'a çıkardı (bitki türü: %60,0 → %80,4).
+- **MobileNetV2 ile transfer öğrenme**: 38 sınıf / 14 bitki türü, ilk model: **%96,99 test doğruluğu**, makro F1 0,964 (PlantVillage, 8.146 test görüntüsü).
+- **Güncel model (iki uygulamada da kullanılan):** aynı PlantVillage test kümesinde %96,11 (makro F1 0,950), PlantDoc tarla fotoğraflarında **%59,6** (bitki türü: %79,1).
+- **Gerçek tarla fotoğrafları:** PlantDoc ile ince ayar, tarla fotoğraflarındaki doğruluğu %31,6'dan **%60,0**'a çıkardı (bitki türü: %60,0 → %80,4). Yalnızca tür etiketiyle kullanılan iNaturalist fotoğraflarıyla yapılan ikinci ince ayar, eğitimde kullanılmayan 407 iNaturalist fotoğrafında tür doğruluğunu %38,6'dan %67,6'ya çıkardı; PlantDoc sınıf doğruluğu hemen hemen aynı kaldı (225 görüntüde bir görüntü fark).
 - **Cihaz üzerinde çıkarım**: Android'de TensorFlow Lite, Windows'ta Keras; teşhis için internet gerekmez.
 - **Yaprak denetleyicisi**, **Grad-CAM** açıklamaları, isteğe bağlı otomatik yakınlaştırma, elle bölge seçimi, çok fotoğraflı oylama.
 - **Bahçe yönetimi:** bitkiler, tedavi planları, akıllı hatırlatıcılar, ilerleme takibi, istatistikler, grafikler ve PDF raporlar.
@@ -42,12 +43,15 @@ Ahmad Al Sahmarany · Hasan Ifreitekh. Danışman: Dr. Öğr. Üyesi A F M Suaib
 
 - [PlantVillage](https://github.com/spMohanty/PlantVillage-Dataset): 54.305 laboratuvar görüntüsü, 38 sınıf.
 - [PlantDoc](https://github.com/pratikkayal/PlantDoc-Dataset): gerçek tarla fotoğrafları; ince ayar ve gerçek ortam değerlendirmesi için kullanıldı.
+- [iNaturalist](https://www.inaturalist.org): yalnızca tür etiketiyle kullanılan tarla fotoğrafları; bkz. [`desktop/TRAINING_DATA.md`](desktop/TRAINING_DATA.md).
 
 Yeniden eğitmek veya değerlendirmek için bunları `desktop/PlantVillage-Dataset/` ve `desktop/PlantDoc-Dataset/` klasörlerine koyun.
 
 ## Testler
 
+Sürümler ve kurulum: [`desktop/TEST_ENVIRONMENT.md`](desktop/TEST_ENVIRONMENT.md).
+
 ```bash
-cd desktop && python -m unittest tests.test_plant_data tests.test_desktop   # 41 test
-cd mobile && flutter test                                                    # 74 test
+cd desktop && python -m unittest tests.test_plant_data tests.test_desktop   # 56 test
+cd mobile && flutter test                                                    # 104 test (3'ü eşitleme sunucusu gerektirir, atlanır)
 ```
